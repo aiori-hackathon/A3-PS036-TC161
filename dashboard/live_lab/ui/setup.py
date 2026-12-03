@@ -20,7 +20,7 @@ from live_lab import driver, image_job, images, minimal
 from live_lab import suite as suite_mod
 from live_lab.ui.activity import activity_tab
 from live_lab.ui.common import (
-    _chip, _go, _log_chunks, _page_header, _sidebar_brand, activity, cfg, sb,
+    _chip, _go, _log_chunks, _page_header, _sidebar_brand, activity, box, cfg, sb,
 )
 
 SOURCES = ("Build locally", "Pull from registry")
@@ -120,15 +120,15 @@ def prerequisite(h: driver.LabHandle, track: str) -> bool:
         stack = images.OFFLINE_STACK if track == "offline" else h.stack
         rows = images.status(stack, mode)
         ok = images.ready(rows)
-        with st.container(border=True):
+        with box(f"node_{track}"):
             st.markdown(("✅ **Node ready** · " if ok else "⛔ **Not available on this node** · ")
                         + " · ".join(f"`{s.ref}`" for s in rows))
         return ok
     if image_job.is_running():
-        with st.container(border=True):
+        with box(f"node_{track}"):
             _job_body()
         return False
-    with st.container(border=True):
+    with box(f"node_{track}"):
         if track == "simulated":
             version_col, state_col, manage_col = st.columns([3, 7, 2], vertical_alignment="center")
             with version_col:
@@ -172,7 +172,7 @@ def _card(h: driver.LabHandle, *, title: str, purpose: str, stack: str, stack_no
     registry = cfg("registry", images.DEFAULT_REGISTRY)
     pull = source == SOURCES[1]
     ok = images.ready(rows)
-    with st.container(border=True):
+    with box(f"images_{mode}"):
         with st.container(height=CARD_BODY_HEIGHT, border=False):
             st.markdown(f"#### {title}  {_chip_for(rows)}", unsafe_allow_html=True)
             st.caption(purpose)

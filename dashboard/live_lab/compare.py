@@ -32,26 +32,10 @@ def order_scenarios(names) -> list[str]:
     return known + sorted(s for s in names if s not in ORDER)
 
 
-def signing_by_scenario(rows: list[dict]) -> pd.DataFrame:
-    """One row per scenario from the Prepare manifest rows (one per zone per scenario)."""
-    cols = ["scenario", "zones", "sign_s", "verify_s", "signed_bytes", "rrsigs", "sign_ms_per_rrsig"]
-    if not rows:
-        return pd.DataFrame(columns=cols)
-    df = pd.DataFrame(rows)
-    for c in ("sign_seconds", "verify_seconds", "signed_bytes", "rrsig_count"):
-        df[c] = pd.to_numeric(df.get(c), errors="coerce").fillna(0)
-    g = df.groupby("scenario").agg(
-        zones=("origin", "count"), sign_s=("sign_seconds", "sum"), verify_s=("verify_seconds", "sum"),
-        signed_bytes=("signed_bytes", "sum"), rrsigs=("rrsig_count", "sum"),
-    ).reset_index()
-    g["sign_ms_per_rrsig"] = (g.sign_s * 1000 / g.rrsigs.where(g.rrsigs > 0)).round(3)
-    return g[cols]
-
-
 def bench_by_scenario(summary: pd.DataFrame, profile: str | None = None,
                       udp_limit: int | None = None) -> pd.DataFrame:
     """One row per scenario from a benchmark ``summary.csv`` (cold and warm pass side by side)."""
-    cols = ["scenario", "cold_ms", "warm_ms", "upstream_bytes", "upstream_queries", "truncated", "tcp_conns",
+    cols = ["scenario", "cold_ms", "cold_p95_ms", "warm_ms", "upstream_bytes", "upstream_queries", "truncated", "tcp_conns",
             "client_bytes", "root_bytes", "tld_bytes", "sld_bytes", "cache_rrset", "cache_message"]
     if summary is None or summary.empty:
         return pd.DataFrame(columns=cols)
@@ -72,6 +56,7 @@ def bench_by_scenario(summary: pd.DataFrame, profile: str | None = None,
         rows.append({
             "scenario": scenario,
             "cold_ms": pick(cold, "median_ms"),
+            "cold_p95_ms": pick(cold, "p95_ms"),
             "warm_ms": pick(warm, "median_ms"),
             "upstream_bytes": pick(cold, "upstream_bytes"),
             "upstream_queries": pick(cold, "upstream_queries"),
@@ -125,21 +110,6 @@ def analytical_by_scenario(rows: list[dict]) -> pd.DataFrame:
                         columns=["scenario", "analytic_sig_bytes"])
 
 
-def analytical_per_signature(rows: list[dict]) -> dict | None:
-    """Maximum size of one signature for the largest MTL zone in the lab (draft section 12)."""
-    counts = [int(r.get("rrsig_count") or 0) for r in rows if "MTL" in str(r.get("algorithm", "")).upper()]
-    if not counts or max(counts) <= 0:
-        return None
-    n_msg, n = max(counts), MTL_SECURITY_PARAMETER_N
-    return {
-        "n_messages": n_msg,
-        "direct": SLH_DSA_SHA2_128S_SIG_BYTES,
-        "condensed": analytical.max_condensed_signature(n, n_msg),
-        "ladder": analytical.max_signed_ladder(n, n_msg, SLH_DSA_SHA2_128S_SIG_BYTES),
-        "full": analytical.max_full_signature(n, n_msg, SLH_DSA_SHA2_128S_SIG_BYTES),
-    }
-
-
 # ─────────────────────────── benchmark suites (several dataset sizes) ───────────────────────────
 
 ECO = Path(__file__).resolve().parents[2] / "ecosystem"
@@ -168,7 +138,7 @@ def load_suite(suite_dir: Path) -> dict | None:
                 runs[int(key)] = json.loads(rj.read_text(encoding="utf-8"))
             except json.JSONDecodeError:
                 pass
-    return {"suite": suite, "trials": trials, "full": full, "bench": bench, "runs": runs,
+    return {"path": suite_dir, "suite": suite, "trials": trials, "full": full, "bench": bench, "runs": runs,
             "datasets": sorted(int(k) for k in (suite.get("sizes_detail") or {}))}
 
 
@@ -322,30 +292,3 @@ def headline(df: pd.DataFrame, base: str, cand: str) -> list[dict]:
             "help": help_,
         })
     return out
-
-
-def table(df: pd.DataFrame) -> pd.DataFrame:
-    """Human-readable comparison table (one row per scenario)."""
-    if df.empty:
-        return df
-    t = pd.DataFrame({
-        "Algorithm": df.scenario,
-        "Signing time": df.sign_s.map(fmt_seconds),
-        "Verification time": df.verify_s.map(fmt_seconds),
-        "Sign / RRSIG (ms)": df.sign_ms_per_rrsig,
-        "Signed zone size": df.signed_bytes.map(fmt_bytes),
-        "RRSIGs": df.rrsigs,
-        "Latency p50, cold cache (ms)": df.cold_ms.round(2),
-        "Latency p50, warm cache (ms)": df.warm_ms.round(2),
-        "Resolver→authoritative bytes (cold)": df.upstream_bytes.map(fmt_bytes),
-        "Resolver→authoritative queries": df.upstream_queries,
-        "Truncated (TC) responses": df.truncated,
-        "TCP connections": df.tcp_conns,
-        "Root": df.root_bytes.map(fmt_bytes),
-        "TLD": df.tld_bytes.map(fmt_bytes),
-        "Leaf": df.sld_bytes.map(fmt_bytes),
-        "Cache size, RRsets (measured)": df.cache_rrset.map(fmt_bytes),
-        "Cache size, messages (measured)": df.cache_message.map(fmt_bytes),
-        "Signature storage, whole zone (analytical)": df.analytic_sig_bytes.map(fmt_bytes),
-    })
-    return t

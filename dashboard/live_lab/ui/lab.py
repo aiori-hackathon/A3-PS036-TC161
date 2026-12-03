@@ -12,12 +12,12 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from live_lab import compare, driver, image_job, prepare_job, prepare_story
+from live_lab import compare, driver, image_job, lab_guide, prepare_job, prepare_story
 from live_lab import glossary as gl
 from live_lab import suite as suite_mod
 from live_lab.ui.common import (
-    ECO_DIR, _apply_ui_config, _embed_html, _go, _hint, _log_chunks, _scenario_list,
-    _shape, _sidebar_brand, _step_label, _warn_unvalidated, activity, cfg, prepare_metrics_visible,
+    ECO_DIR, _apply_ui_config, _embed_html, _go, _hint, _log_chunks,
+    _shape, _sidebar_brand, _step_label, _warn_unvalidated, activity, box, cfg, lab_state, prepare_metrics_visible,
     readiness, sb,
 )
 
@@ -250,7 +250,7 @@ def _render_prepare_summary(h: driver.LabHandle) -> None:
 def planned_lab(h: driver.LabHandle) -> None:
     """The numbers behind the current Setup choice, and the exact config the lab will use."""
     shape, errors, warnings = _shape()
-    with st.container(border=True):
+    with box("lab_plan"):
         st.markdown("**Planned lab**")
         if errors or shape is None:
             for e in errors:
@@ -394,83 +394,64 @@ def setup_replay(h: driver.LabHandle, *, key: str) -> None:
 
 def setup_overview(h: driver.LabHandle, stt: dict) -> None:
     imgs = stt.get("images") or {}
-    containers = stt.get("containers") or {}
-    r = readiness(stt)
-
-    if st.session_state.get("replay_fresh") and h.prepared():
-        with st.container(border=True):
-            top, hide = st.columns([6, 1])
-            top.markdown("**Signing replay** · how the hierarchy was just signed")
-            hide.button("Hide", key="hide_replay", on_click=lambda: st.session_state.pop("replay_fresh", None))
-            setup_replay(h, key="fresh")
 
     err = st.session_state.get("last_start_error")
     if err:
-        with st.container(border=True):
-            st.error("**Start lab failed** (full Docker message below). Fix the conflict, then Start again.")
+        with box("lab_start_error"):
+            st.error("**Start failed.** This is the full message from Docker.")
             st.code(err[-2500:], language="text")
             if st.button("Dismiss start error", key="dismiss_start_err"):
                 st.session_state.pop("last_start_error", None)
                 st.rerun()
 
-    sc = _scenario_list(h)
+    s = lab_state(h, stt)
     c = st.columns(4)
-    c[0].metric("Docker images", f"{sum(imgs.values())}/{len(imgs) or 3}")
-    c[1].metric("Zones signed", "yes" if r["prepared"] else "no")
-    c[2].metric("Containers up", str(sum(1 for v in containers.values() if v)))
-    scen_label = "Algorithm" if len(sc) <= 1 else "Algorithms"
-    c[3].metric(scen_label, ", ".join(sc) if sc else (r["active"] or "—"))
-    active_note = f" · active **{r['active']}**" if r["active"] and r["running"] else ""
-    st.caption(
-        f"Lab **{h.lab}** · zone size **{cfg('zone_size', 'small')}** · "
-        f"scenarios **{', '.join(sc) or '—'}**{active_note}"
-    )
+    c[0].metric("Images ready", f"{sum(imgs.values())} of {len(imgs) or 3}")
+    c[1].metric("Algorithms signed", len(s.signed), help="Signed for this zone size, among the ones ticked on the left.")
+    c[2].metric("Containers ready", f"{len(s.up)} of {len(s.containers)}")
+    c[3].metric("Answering now", s.active if s.up and s.active else "nothing yet",
+                help="The one algorithm the servers answer with at this moment.")
 
-    if r["ready"]:
-        with st.container(border=True):
-            st.success("The lab is signed, running and ready.")
-            a, b, _ = st.columns([1, 1, 2])
+    note = lab_guide.note(s)
+    with box("lab_now"):
+        say = st.warning if note.kind in ("outdated", "partly", "docker_off") else st.markdown
+        say(f"**{note.title}.** {note.before}".strip())
+        if s.containers:
+            _container_table(s)
+        if note.after:
+            st.markdown(note.after)
+        if note.kind == "running":
             def _to_query() -> None:
                 from live_lab.ui.track_simulated import set_live_lab_focus
                 set_live_lab_focus("query")
                 _go("simulated", "live")
 
-            a.button("Continue: query the lab →", on_click=_to_query, key="lab_to_live",
-                     type="primary", width="stretch")
-            b.button("Or run the suite benchmark →", on_click=_go, args=("simulated", "benchmark"),
-                     key="lab_to_bench", width="stretch")
-    else:
-        others = r.get("other_running") or []
-        if not r["images"]:
-            nxt = "Get the lab images (panel above)"
-        elif not r["prepared"] and others:
-            nxt = (f"Sign this zone size (Step 1). Containers for {', '.join(others)} are still up; "
-                   "Start replaces them with this size")
-        elif not r["prepared"]:
-            nxt = "Sign the zones (Step 1)"
-        elif others:
-            nxt = (f"Press Start (Step 2) to switch the running containers from {', '.join(others)} "
-                   "to this zone size")
-        else:
-            nxt = "Press Start to launch the containers (Step 2)"
-        st.info(f"**Next:** {nxt} — use the sidebar.")
+            left, right, _ = st.columns([4, 5, 3])
+            left.button("Continue: query the lab →", on_click=_to_query, key="lab_to_live", type="primary", width="stretch")
+            right.button("Or run the suite benchmark →", on_click=_go, args=("simulated", "benchmark"),
+                         key="lab_to_bench", width="stretch")
+
+    if st.session_state.get("replay_fresh") and h.prepared():
+        with box("lab_replay"):
+            top, hide = st.columns([6, 1])
+            top.markdown("**Signing replay** · how the hierarchy was just signed")
+            hide.button("Hide", key="hide_replay", on_click=lambda: st.session_state.pop("replay_fresh", None))
+            setup_replay(h, key="fresh")
 
     planned_lab(h)
 
-    left, right = st.columns(2)
-    with left:
-        st.markdown("**Images**")
-        for name, ok in imgs.items():
-            repo = name.split(":")[0]
-            tag = name.split(":")[1] if ":" in name else ""
-            st.write(("🟢" if ok else "🔴"), IMAGE_LABELS.get(repo, repo) + (f" · {tag}" if tag else ""))
-    with right:
-        st.markdown("**Running services**")
-        if containers:
-            for name, ok in sorted(containers.items()):
-                st.write(("🟢" if ok else "🔴"), name)
-        else:
-            st.caption("No services yet.")
+    st.markdown("**Images**")
+    for name, ok in imgs.items():
+        repo, _, tag = name.partition(":")
+        st.write(("🟢" if ok else "🔴"), IMAGE_LABELS.get(repo, repo) + (f" · {tag}" if tag else ""))
+
+
+def _container_table(s: lab_guide.State) -> None:
+    """Every container by name, with what it does and whether it is ready, also before Start has created them."""
+    waiting = "not running" if s.up else ("starts when you press Start" if s.prepared else "sign first, then Start")
+    st.markdown("\n".join(["| Container | What it does | State |", "|---|---|---|", *(
+        f"| **{c.name}** | {c.role[0].upper()}{c.role[1:]} | {'🟢 ready' if c.up else ('🔴 ' if s.up else '⚪ ') + waiting} |"
+        for c in s.containers)]))
 
 
 def setup_results(h: driver.LabHandle) -> None:
@@ -595,11 +576,8 @@ def lab_body(h: driver.LabHandle, stt: dict) -> None:
         # wait until it ends (the page reruns by itself and opens the replay).
         prepare_live_panel(h)
         return
-    # Zones first when signed so the artifact browser is the default tab; Overview first before sign.
-    if h.prepared():
-        zones, overview, replay, results = st.tabs(["Zones", "Overview", "Signing replay", "Results"])
-    else:
-        overview, zones, replay, results = st.tabs(["Overview", "Zones", "Signing replay", "Results"])
+    # Overview stays first: it says what is signed, what Start launches and what to do next.
+    overview, zones, replay, results = st.tabs(["Overview", "Zones", "Signing replay", "Results"])
     with zones:
         zones_browser(h)
     with overview:

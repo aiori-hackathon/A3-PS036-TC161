@@ -1,6 +1,6 @@
 """Reproducible report for one ecosystem benchmark suite: report.md, report.html, figures/.
 
-Mirrors the main Cipherops ``cipherops.report`` document for the real-DNS lab path
+Mirrors the main CipherOps ``cipherops.report`` document for the real-DNS lab path
 (NSD + Unbound + ldns). Every number is read from the suite folder and the per-size
 run directories it references, so regenerating is idempotent.
 """
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from live_lab import compare, driver
+from live_lab import compare, compare_hub, driver
 from live_lab.driver import ECO
 from live_lab.suite import SUITES, bench_shape
 
@@ -235,7 +235,7 @@ def build_markdown(sd: dict, figs: dict[str, str]) -> str:
 
     L: list[str] = []
     L.append("# DNS Lab Benchmark: MTL Mode for Post-Quantum DNSSEC")
-    L.append("### PS-036 · Real hierarchy (NSD + Unbound + ldns) · Cipherops ecosystem")
+    L.append("### PS-036 · Real hierarchy (NSD + Unbound + ldns) · CipherOps ecosystem")
     L.append("")
     L.append(
         f"Suite `{sid}` · stack **{stack}** · "
@@ -252,7 +252,7 @@ def build_markdown(sd: dict, figs: dict[str, str]) -> str:
         "Post-quantum signatures such as SLH-DSA-SHA2-128s are large enough that DNSSEC answers "
         "often no longer fit a 1232-byte UDP buffer. Merkle Tree Ladder (MTL) mode signs a zone "
         "with one PQC signature over a Merkle ladder and attaches a short authentication path to "
-        "each RRset. This report is the **real-DNS** counterpart to the main Cipherops library "
+        "each RRset. This report is the **real-DNS** counterpart to the main CipherOps library "
         "report: a multi-zone hierarchy is signed with ldns, served by Verisign MTL-mode NSD, "
         "validated by Unbound, and measured with repeated cold/warm trials and packet captures."
     )
@@ -619,6 +619,27 @@ def build_markdown(sd: dict, figs: dict[str, str]) -> str:
         L.append("*Table 6: MTL / SLH-DSA ratios.*")
         L.append("")
 
+    loads = {n: compare_hub.suite_load(sd["path"], n) for n in sizes} if sd.get("path") else {}
+    if any(loads.values()):
+        L.append("### 5.6 Host load while the lookups ran")
+        L.append("")
+        L.append(_md_table(pd.DataFrame([{
+            "dataset": f"{n:,}",
+            "host CPU mean": f"{v['host_cpu_mean']:.1f}%",
+            "host CPU peak": f"{v['host_cpu_peak']:.1f}%",
+            "host memory peak": f"{compare.fmt_bytes(v['host_mem_peak'])} of {compare.fmt_bytes(v['host_mem_total'])}",
+            "resolver CPU mean": f"{v['work_cpu_mean']:.1f}%",
+            "resolver CPU peak": f"{v['work_cpu_peak']:.1f}%",
+            "resolver memory peak": compare.fmt_bytes(v["work_mem_peak"]),
+        } for n, v in loads.items() if v])))
+        L.append("")
+        L.append(
+            "*Table 7: measured from the kernel's counters every few seconds, over all algorithms and passes of that "
+            "size, including the short restarts between them. Host CPU is the share of all cores; resolver CPU is of "
+            "one core. On Docker Desktop the host is its Linux VM. Series: `rsrc_lab_<names>.jsonl`.*"
+        )
+        L.append("")
+
     L.append("## 6. Discussion")
     L.append("")
     L.append(
@@ -676,7 +697,7 @@ def build_markdown(sd: dict, figs: dict[str, str]) -> str:
         "3. FIPS 205, *Stateless Hash-Based Digital Signature Standard*.\n"
         "4. RFC 4033–4035 (DNSSEC); RFC 5155 (NSEC3).\n"
         "5. Verisign MTL reference library, https://github.com/verisign/MTL.\n"
-        "6. Cipherops main library report (companion): `results/runs/<id>/report.html`.\n"
+        "6. CipherOps main library report (companion): `results/runs/<id>/report.html`.\n"
     )
     return "\n".join(L) + "\n"
 
@@ -708,7 +729,7 @@ def build_html(md: str, root: Path) -> str:
         "@media print{body{margin:0;max-width:none}h2{page-break-after:avoid}"
         "table,img{page-break-inside:avoid}}"
     )
-    title = "Cipherops DNS lab benchmark report"
+    title = "CipherOps DNS lab benchmark report"
     return (
         f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title>"
         f"<style>{css}</style></head><body>{body}</body></html>"

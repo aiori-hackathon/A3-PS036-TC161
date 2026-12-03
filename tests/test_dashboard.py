@@ -50,10 +50,66 @@ def test_old_tile_names_open_the_matching_step(old, expected):
 @pytest.mark.parametrize("tile,cfg", [
     ("compare", {"cmp_view": "evolution"}),
     ("compare", {"cmp_view": "runs"}),
+    ("compare", {"cmp_src": "live"}),
+    ("compare", {"cmp_view": "runs", "cmp_src": "live"}),
+    ("compare", {"cmp_src": "lab"}),  # a source that no longer exists, kept in an older session
 ])
 def test_compare_views_render_without_exceptions(tile, cfg):
     at = _run(tile, cfg=cfg)
     assert not at.exception, [e.message for e in at.exception]
+
+
+def test_home_is_ordered_for_a_newcomer_and_keeps_reset_off_the_cards():
+    at = _run(None)
+    keys = [b.key for b in at.main.button if (b.key or "").startswith("open_")]
+    assert keys == ["open_learn", "open_simulated", "open_offline", "open_compare", "open_adopt"]  # Adoption is the circle in the middle
+    assert "open_reset" in [b.key for b in at.sidebar.button]
+
+
+def test_the_lab_gate_opens_the_prepare_panel():
+    """Regression: from the Query panel the button led to the page already shown."""
+    from live_lab.ui import common
+    from streamlit.testing.v1 import AppTest
+
+    def page():
+        import streamlit as st
+        from live_lab.ui import common
+        st.session_state.setdefault("live_lab_focus", "query")
+        st.button("go", on_click=common._go_prepare, key="go")
+
+    at = AppTest.from_function(page).run()
+    at.button(key="go").click().run()
+    assert at.session_state["live_lab_focus"] == "prepare" and at.session_state[common.step_key("simulated")] == "live"
+
+
+def test_the_browser_back_button_returns_to_the_page_before():
+    """Regression: the address was read only on the first visit, so Back changed it and the page stayed."""
+    from streamlit.testing.v1 import AppTest
+
+    def page():
+        import streamlit as st
+        from live_lab.ui import common
+        common._init_nav()
+        st.button("lab", on_click=common._go, args=("simulated", "live"), key="lab")
+        if st.session_state.nav == "simulated":
+            common.step_bar("simulated", {})
+            st.radio("panel", ["prepare", "query"], key="live_lab_focus")
+
+    def place():
+        return at.session_state["nav"], {k: v[0] if isinstance(v, list) else v for k, v in at.query_params.items()}
+
+    at = AppTest.from_function(page).run()
+    assert place() == ("home", {})
+    at.button(key="lab").click().run()
+    assert place() == ("simulated", {"tile": "simulated", "step": "live"})
+    at.radio(key="live_lab_focus").set_value("query").run()
+    assert place() == ("simulated", {"tile": "simulated", "step": "live", "panel": "query"}), "a panel has its own address"
+    del at.query_params["panel"]  # what the browser sends after Back
+    at.run()
+    assert at.session_state["live_lab_focus"] == "prepare" and place() == ("simulated", {"tile": "simulated", "step": "live"})
+    at.query_params.clear()
+    at.run()
+    assert not at.exception and place() == ("home", {})
 
 
 def test_image_readiness_is_a_prerequisite_not_a_step():

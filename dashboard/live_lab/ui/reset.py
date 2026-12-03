@@ -10,7 +10,7 @@ from live_lab import decode, driver
 from live_lab import suite as suite_mod
 from live_lab.ui.activity import _activity_expander
 from live_lab.ui.common import (
-    _PCAP_KEYS, _handle, _hint, _page_header, _sidebar_brand, activity, readiness,
+    _PCAP_KEYS, _handle, _hint, _page_header, _sidebar_brand, activity, box, readiness,
 )
 
 _SESSION_KEYS = ("last_query", "query_log", "last_stats", "cache_result", "prepare_wall_s",
@@ -103,14 +103,14 @@ def reset_controls(h: driver.LabHandle, stt: dict) -> None:
         if last.get("note"):
             st.warning(last["note"])
 
-    with st.container(border=True):
+    with box("reset_display"):
         st.markdown("**Display and logs** · safe, nothing to rebuild")
         _scope_row("session", "Session view",
                    f"Recent queries ({pv['session_queries']}), cold/warm result, and the signing timings view.",
                    default=True)
         _scope_row("activity", "Activity log", f"Log file {_fmt_size(pv['activity_bytes'])} and the in-app feed.",
                    default=True)
-    with st.container(border=True):
+    with box("reset_evidence"):
         st.markdown("**Evidence** · you can regenerate it, but not recover it")
         _scope_row("pcaps", "Live captures",
                    f"{pv['pcaps']} file(s) · {_fmt_size(pv['pcap_bytes'])} from Simulated lab → Query.", default=False)
@@ -120,7 +120,7 @@ def reset_controls(h: driver.LabHandle, stt: dict) -> None:
                    f"{pv['suites']} benchmark(s) · {_fmt_size(pv['suite_bytes'])} with their signed zones and runs."
                    if not suite_mod.running_suite() else "A benchmark is running; wait or cancel it first.",
                    default=False, disabled=bool(suite_mod.running_suite()) or not pv["suite_bytes"])
-    with st.container(border=True):
+    with box("reset_lab"):
         st.markdown("**Lab environment**")
         _scope_row("flush", "Flush resolver cache",
                    "Empties Unbound's cache so the next lookup is cold." if r["running"]

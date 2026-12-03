@@ -17,7 +17,9 @@ macOS and Windows PowerShell.
 
 ## Tracks and pages
 
-The home page shows this node's prerequisites and offers the two ways of benchmarking as tracks. A track is one page:
+The home page says what the lab is for, then lists the pages in the order a newcomer needs them: Learn, Simulated lab,
+Offline benchmark, Compare.
+The sidebar has this node's status and **Reset**. The two ways of benchmarking are tracks. A track is one page:
 a **prerequisite panel** on top, then numbered steps; the sidebar shows the settings of the step you are on, and a tick
 marks a finished step. Explanations are hidden unless **Help text** (sidebar) is on.
 
@@ -34,10 +36,45 @@ marks a finished step. Explanations are hidden unless **Help text** (sidebar) is
 | **Learn** | why DNSSEC needs MTL; what an operator does | nothing |
 | **Adoption** | plugin contract for AIORI: shipped stacks and extension slots (other PQC / DNS stacks / drafts) | nothing |
 | **Node images** (*Manage images* on Home) | both image sets in one place, with details, stack pins and terminal commands | Docker |
-| **Reset** | clear only the scopes you pick (session, captures, runs, signed zones, cache) | nothing |
+| **Reset** (the red circle in Home's sidebar) | clear only the scopes you pick (session, captures, runs, signed zones, cache) | nothing |
 
 Old links still work: `?tile=lab`, `?tile=live` and `?tile=benchmark` open the matching simulated-lab step, and
 `?tile=offline&step=run` opens a step directly.
+
+## Rungo, the helper robot
+
+The small robot at the bottom right answers questions about this project. It works without
+extra software. With [Ollama](https://ollama.com) and a model on the same computer, for example `ollama pull llama3.2`, it also
+understands casual wording. A green antenna and **AI on** in the chat show that it is connected. Without Ollama the antenna is
+grey and the words are not there. Both change by themselves, at most half a minute after Ollama starts or stops.
+
+- **Where answers come from.** Numbers are read from the saved runs with the same code as **Compare**. Common questions have
+  a hand-written answer. Anything else is looked up in the project's documents, and the local model only puts the paragraph
+  into words. Every answer names its source, and questions stay on this computer.
+- **Casual questions.** When the code is not sure what was meant, the model picks the closest of about 30 questions that have a
+  ready answer. It replies with a number only, so it cannot make up an answer. The robot shows how it took the question ("I
+  took that as: …"). When the model is not sure either, the robot asks which one was meant.
+- **When something fails, it offers to look.** After a failed action, or a lookup with SERVFAIL or no reply, it asks "Want me to
+  look?". You can also ask why something does not work, or paste an error message. It reads the error, the container list, the
+  last lookup, the resolver's log and the lab version, and says what happened, why, and what to do, with the line that shows
+  it. It knows about 30 problems (`PROBLEMS` in `doctor.py`). When the code does not recognise a message, the model may pick one of
+  them, and the answer is then marked as a guess. Otherwise it says that it does not know and shows the message.
+- **What it will not do.** It only reads: it cannot change the lab, start a run or delete anything. It does not guess numbers
+  or put offline and lab timings side by side, and it says so when it does not know. If the model adds a number, a negation
+  or an explanation the paragraph does not have, the paragraph itself is shown. That check is careful, not perfect.
+- **It explains the Live lab without being asked.** A note beside it says which algorithms are signed, which containers Start
+  launches, when they are all ready, and which single algorithm is answering. It comes back when something changes, and warns
+  when a container is missing or the zones were signed again while the old ones are still being served. This is plain code
+  over the lab's real state (`lab_guide.py`), not the model, and Prepare → **Overview** shows the same with every container by
+  name.
+- **It sleeps while a benchmark runs**, because the model would use the CPU that is being timed.
+
+Every 45 seconds it walks along the bottom of the page and back, unless the chat is open (`WALK_EVERY` in
+`assets/robot.html`; it stays put for visitors whose system asks for reduced motion).
+
+Settings: `CIPHEROPS_BOT=0` turns it off, `CIPHEROPS_BOT_MODEL` picks another model, `OLLAMA_HOST` another address. The code is
+`bot.py` (what it says), `doctor.py` (what went wrong), `ui/robot.py` (the panel) and `assets/robot.html` (the robot); tests are
+in `tests/test_bot.py` and `tests/test_doctor.py`.
 
 ## Benchmark
 
@@ -80,8 +117,8 @@ runs in the background, and writes `ecosystem/results/suites/<id>/`.
   and `figures/`; regenerate with `python -m live_lab.suite_report <suite-id>` from a shell with `dashboard` on
   `PYTHONPATH`.
 
-Every figure in Compare is badged **Measured**, **Estimated** or **Analytical**. The analytical ones (signature storage
-from the draft's size formulas) are kept apart and never mixed with measured cache.
+Compare says under each chart how its figure was obtained. The analytical figures (signature storage from the draft's
+size formulas) are only in the suite report, apart from the measured cache.
 
 ### The prerequisite: images on this node
 
@@ -126,14 +163,16 @@ optional name the same way. Names keep letters, digits, `-` and `_`.
 
 ## Compare
 
-- **Algorithms side by side:** every algorithm of one run, with the ratio to a baseline (paired per-run intervals for
-  the offline timings).
-- **Run against run:** two saved runs (stack profiles, repeats, machines) with what differs between them spelled out.
+- **Algorithms side by side:** one run. The result in a sentence, four figures for the focus pair, one chart (pick the
+  metric) and one table with every algorithm.
+- **Run against run:** two saved runs, or one simulated run on two networks (LAN against WAN, LAN against LAN). One line
+  says what differs; across two networks only what the network can change is compared.
 - **Zone updates:** what a zone change costs, from the offline zone-update experiment
-  ([methodology §6.4](../../docs/methodology.md#64-evolving-zone-mtl-on-a-series-that-keeps-growing)): re-sign time per
-  update, response size, stale resolver cache, and MTL internals (ladder and rungs) for readers of the draft.
+  ([methodology §6.4](../../docs/methodology.md#64-evolving-zone-mtl-on-a-series-that-keeps-growing)): re-sign time and
+  signature bytes per answer.
 
-Offline and simulated data are never drawn together.
+Offline and simulated data are never drawn together. Intervals, zone growth, earlier signatures, bytes by tier and the
+other detail are in each run's report and CSV files.
 
 ## Signing replay and live progress
 

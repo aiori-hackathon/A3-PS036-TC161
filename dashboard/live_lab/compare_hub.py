@@ -3,7 +3,7 @@
 Two sources exist and are never mixed on one chart:
 
 - ``offline``: the pinned single-core harness (``results/runs/<id>``): five modes, repeated trials.
-- ``live``: the Docker resolver lab (a saved benchmark suite, or one lab's Prepare plus a saved run): scenarios.
+- ``live``: the Docker resolver lab (a saved benchmark suite): scenarios.
 
 Both are reduced to one frame per dataset, one row per algorithm, with the same columns (``STD_COLUMNS``), so the
 dashboard can draw the same table and charts for either source. Everything here is a pure function over files the
@@ -31,7 +31,8 @@ from cipherops.codepoints import MODES  # noqa: E402
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results"
 
 STD_COLUMNS = ["key", "label", "sign_s", "sign_lo", "sign_hi", "sign_basis", "verify_s", "verify_lo", "verify_hi",
-               "size_bytes", "wire_bytes", "truncations", "tcp_exchanges", "cache_bytes", "cold_ms", "warm_ms"]
+               "size_bytes", "wire_bytes", "truncations", "tcp_exchanges", "cache_bytes", "cold_ms", "cold_p95_ms",
+               "warm_ms"]
 
 # column -> (short title, unit). Every one is "lower is better".
 METRICS = {
@@ -42,6 +43,26 @@ METRICS = {
     "truncations": ("Truncated (TC) responses", "n"),
     "cache_bytes": ("Cache size", "B"),
 }
+
+# Lookup latency exists only where a real resolver answered (simulated runs).
+LATENCY = {
+    "cold_ms": ("Latency p50, cold cache", "ms"),
+    "cold_p95_ms": ("Latency p95, cold cache", "ms"),
+    "warm_ms": ("Latency p50, warm cache", "ms"),
+}
+# What a network profile can change. Signing, zone verification and signature size never touch the network.
+NETWORK_COLS = (*LATENCY, "wire_bytes", "truncations")
+
+# The figures shown when comparing: the four cards, and what the metric picker offers.
+CARDS = {"offline": ("sign_s", "verify_s", "wire_bytes", "cache_bytes"),
+         "live": ("sign_s", "cold_p95_ms", "wire_bytes", "cache_bytes")}
+PICKS = {"offline": ("sign_s", "verify_s", "size_bytes", "wire_bytes", "cache_bytes"),
+         "live": ("sign_s", "verify_s", "cold_p95_ms", "wire_bytes", "cache_bytes")}
+ALL_METRICS = {**METRICS, **LATENCY}
+
+# The glossary entry that explains each figure.
+TERMS = {"sign_s": "signing_time", "verify_s": "verification_time", "wire_bytes": "response_size",
+         "cache_bytes": "cache_size", "cold_p95_ms": "latency_p95"}
 
 # What the same column means in each source, so a label never claims more than the number is.
 METRIC_NOTES = {
@@ -60,6 +81,9 @@ METRIC_NOTES = {
         "wire_bytes": "Resolver to authoritative bytes on the cold pass, counted from the packet capture.",
         "truncations": "Truncated upstream responses on the cold pass.",
         "cache_bytes": "Unbound's RRset cache after the cold pass.",
+        "cold_ms": "Half of the lookups answered within this time when the resolver's cache starts empty.",
+        "cold_p95_ms": "95% of the lookups answered within this time when the resolver's cache starts empty.",
+        "warm_ms": "Half of the lookups answered within this time when repeated from the resolver's cache.",
     },
 }
 
@@ -188,15 +212,6 @@ def offline_frame(run: results.Run, dataset: str, udp_limit: int = 1232) -> pd.D
     return pd.DataFrame(rows, columns=STD_COLUMNS)
 
 
-def offline_scaling(run: results.Run, udp_limit: int = 1232) -> pd.DataFrame:
-    """All datasets of an offline run stacked, with the RRset count of each in ``rrsets``."""
-    parts = []
-    sizes = run.frames["datasets"].set_index("dataset")["rrsets"]
-    for ds in run.dataset_order:
-        parts.append(offline_frame(run, ds, udp_limit).assign(dataset=ds, rrsets=int(sizes.get(ds, 0))))
-    return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
-
-
 def offline_paired(run: results.Run, dataset: str, baseline: str) -> pd.DataFrame:
     """Per-trial ratio baseline / mode for signing and warm verification (above 1 = the mode is faster)."""
     rows = []
@@ -226,6 +241,7 @@ def live_facts(suite: dict) -> dict[str, str]:
         "CPU": str(prov.get("cpu_model") or "—"),
         "Cores used": str(prov.get("cpu_isolation") or "—"),
         "Runs": str(suite.get("trials", "—")),
+        "Queries per run": str(suite.get("n_queries", "—")),
         "Zone sizes": ", ".join(f"{n:,}" for n in sizes) or "—",
         "Seed": "—",
         "Code version": str(prov.get("git_commit") or "—")[:12] + (" (dirty)" if prov.get("git_dirty") else ""),
@@ -248,7 +264,7 @@ def live_frame(df: pd.DataFrame) -> pd.DataFrame:
         "verify_s": col("verify_s"), "verify_lo": float("nan"), "verify_hi": float("nan"),
         "size_bytes": col("signed_bytes"), "wire_bytes": col("upstream_bytes"), "truncations": col("truncated"),
         "tcp_exchanges": col("tcp_conns"), "cache_bytes": col("cache_rrset"),
-        "cold_ms": col("cold_ms"), "warm_ms": col("warm_ms"),
+        "cold_ms": col("cold_ms"), "cold_p95_ms": col("cold_p95_ms"), "warm_ms": col("warm_ms"),
     })
     return out[STD_COLUMNS]
 
@@ -257,7 +273,9 @@ def live_suite_entry(s: dict) -> dict:
     """Catalogue entry for a finished live-lab suite (``s`` is one item of ``suite.list_suites``)."""
     suite = _read_json(Path(s["path"]) / "suite.json")
     facts = live_facts(suite)
-    return {"id": s["id"], "path": s["path"], "source": "live", "title": s["title"],
+    networks = [str(n) for n in suite.get("networks") or []]
+    return {"id": s["id"], "path": s["path"], "source": "live", "networks": networks,
+            "title": " · ".join([*([", ".join(networks)] if networks else []), s["title"]]),
             "stack": facts["Stack profile"], "trials": suite.get("trials"), "facts": facts,
             "datasets": sorted(int(k) for k in (suite.get("sizes_detail") or {}))}
 
@@ -276,7 +294,7 @@ OFFLINE_BUNDLE_FILES = (
     "report.html", "report.md", "summary.json", "config.yaml", "environment.json",
     "trials.csv", "control.csv", "responses.csv", "workload.csv", "cache.csv", "sizes.csv",
     "datasets.csv", "evolution.csv", "evolution_direct.csv", "crosscheck.csv",
-    "live.csv", "live_summary.csv",
+    "live.csv", "live_summary.csv", "rsrc_summary.json",
 )
 
 
@@ -299,6 +317,32 @@ def offline_bundle(root: Path) -> bytes:
     return buf.getvalue() if wrote else b""
 
 
+# ─────────────────────────── host load ───────────────────────────
+
+def _load(host: dict, work: dict) -> dict | None:
+    """The few figures worth showing: how busy the host was, and what the measured part of the solution used."""
+    total, free = host.get("host_mem_total_bytes"), host.get("host_mem_available_bytes_min")
+    if host.get("host_cpu_pct_mean") is None or not total or free is None or work.get("cpu_pct_mean") is None:
+        return None
+    return {"host_cpu_mean": host["host_cpu_pct_mean"], "host_cpu_peak": host["host_cpu_pct_peak"],
+            "host_cpus": host.get("cpus_online"), "host_mem_peak": total - free, "host_mem_total": total,
+            "work_cpu_mean": work["cpu_pct_mean"], "work_cpu_peak": work["cpu_pct_peak"],
+            "work_mem_peak": work.get("mem_bytes_peak")}
+
+
+def offline_load(run_dir: Path) -> dict | None:
+    """Load while signing and verifying (the timed stage). None for runs made before this was recorded."""
+    stage = (_read_json(Path(run_dir) / "rsrc_summary.json").get("by_label") or {}).get("sign_verify") or {}
+    return _load(stage, stage)
+
+
+def suite_load(suite_dir: Path, n_names: int) -> dict | None:
+    """Load while the lookups ran for one zone size: the host, and the validating resolver."""
+    s = _read_json(Path(suite_dir) / f"rsrc_lab_{n_names}_summary.json")
+    by = {k: v.get("overall") or {} for k, v in (s.get("by_container") or {}).items()}
+    return _load(by.get(s.get("host_source"), {}), by.get("eco-unbound", {}))
+
+
 # ─────────────────────────── comparison arithmetic ───────────────────────────
 
 def fmt_x(x: float | None) -> str:
@@ -310,9 +354,15 @@ def fmt_x(x: float | None) -> str:
     return f"{_num(x)}× {'lower' if x >= 1 else 'higher'}"
 
 
+def fmt_gain(x: float | None, unit: str) -> str:
+    """The same ratio in the words of its unit: '66× faster' for a time, '12× less' for bytes."""
+    better, worse = ("less", "more") if unit in ("B", "n") else ("faster", "slower")
+    return fmt_x(x).replace("lower", better).replace("higher", worse)
+
+
 def _num(x: float) -> str:
     n = x if x >= 1 else 1 / x
-    return f"{n:,.1f}" if n < 10 else f"{n:,.0f}"
+    return f"{n:,.1f}" if n < 9.95 else f"{n:,.0f}"
 
 
 def _interval(lo: float, hi: float) -> str:
@@ -330,6 +380,8 @@ def fmt_value(v: float | None, unit: str) -> str:
         return compare.fmt_seconds(v) if v >= 1e-3 else f"{v * 1e6:.0f} µs"
     if unit == "B":
         return compare.fmt_bytes(v)
+    if unit == "ms":
+        return f"{v:.2f} ms" if v < 10 else f"{v:,.0f} ms"
     return f"{v:,.0f}"
 
 
@@ -337,7 +389,7 @@ def vs_baseline(frame: pd.DataFrame, baseline: str) -> pd.DataFrame:
     """baseline / value for every metric (above 1 = lower than the baseline = better). NaN where either is missing."""
     base = frame[frame.key == baseline]
     out = frame[["key"]].copy()
-    for col in METRICS:
+    for col in ALL_METRICS:
         b = float(base[col].iloc[0]) if len(base) and pd.notna(base[col].iloc[0]) else float("nan")
         out[col] = [b / v if pd.notna(v) and v > 0 and pd.notna(b) and b > 0 else float("nan") for v in frame[col]]
     return out
@@ -371,47 +423,90 @@ def algorithm_table(frame: pd.DataFrame, baseline: str, paired: pd.DataFrame | N
     return pd.DataFrame(rows)
 
 
+def focus_ratios(frame: pd.DataFrame, baseline: str, cand: str, paired: pd.DataFrame | None = None) -> dict[str, float]:
+    """baseline / candidate per metric. The per-trial paired ratio replaces the ratio of medians where one exists."""
+    out = vs_baseline(frame, baseline).set_index("key").loc[cand].to_dict()
+    if paired is not None and not paired.empty:
+        out.update({r.col: float(r.ratio) for r in paired[paired.key == cand].itertuples()})
+    return out
+
+
+def summary_sentence(baseline: str, cand: str, ratios: dict[str, float]) -> str:
+    """The comparison in one sentence, or an empty string when nothing can be said."""
+    def part(col: str, better: str, worse: str, same: str) -> str | None:
+        x = ratios.get(col)
+        if x is None or pd.isna(x) or x <= 0:
+            return None
+        return same if abs(x - 1) < 0.05 else (better if x > 1 else worse).format(_num(x))
+
+    parts = [p for p in (
+        part("sign_s", "signs {}× faster", "signs {}× slower", "takes as long to sign"),
+        part("wire_bytes", "sends {}× less data", "sends {}× more data", "sends as much data"),
+        part("cold_p95_ms", "has a {}× lower p95 latency", "has a {}× higher p95 latency", "has the same p95 latency"),
+    ) if p]
+    if not parts:
+        return ""
+    return (f"Compared with {short(baseline)}, **{short(cand)}** "
+            + (", ".join(parts[:-1]) + " and " if len(parts) > 1 else "") + parts[-1] + ".")
+
+
+def value_table(frame: pd.DataFrame, source: str) -> pd.DataFrame:
+    """One row per algorithm with the picker's metrics in real units; metrics nobody has are left out."""
+    cols = [c for c in PICKS[source] if not frame[c].isna().all()]
+    return pd.DataFrame({"Algorithm": frame["label"],
+                         **{ALL_METRICS[c][0]: [fmt_value(v, ALL_METRICS[c][1]) for v in frame[c]] for c in cols}})
+
+
 # ─────────────────────────── comparing two runs ───────────────────────────
 
-IMPORTANT_FACTS = ("Stack profile", "MTL commit", "liboqs", "CPU", "Runs", "Cores used")
+def partners(cat: list[dict], a: dict) -> list[dict]:
+    """The runs ``a`` can be compared with: a zone size in common, and either another run or the same run on another
+    network profile."""
+    sizes = set(a["datasets"])
+    return [e for e in cat if sizes & set(e["datasets"]) and (e["id"] != a["id"] or len(a.get("networks") or []) > 1)]
 
 
-def facts_diff(a: dict[str, str], b: dict[str, str]) -> pd.DataFrame:
-    keys = list(dict.fromkeys(list(a) + list(b)))
-    rows = [{"Item": k, "Run A": a.get(k, "—"), "Run B": b.get(k, "—"), "Same": a.get(k, "—") == b.get(k, "—")}
-            for k in keys]
-    return pd.DataFrame(rows)
+def _differs(a: dict[str, str], b: dict[str, str], key: str) -> bool:
+    """True when both runs recorded the fact and it is not the same."""
+    unknown = (None, "", "—", "None")
+    return a.get(key) not in unknown and b.get(key) not in unknown and a[key] != b[key]
+
+
+def difference_line(a: dict[str, str], b: dict[str, str]) -> str:
+    """What differs between two runs in one line. Facts one run did not record are not called a difference, and the
+    list of zone sizes is left out because the comparison is made at one size."""
+    diff = [f"{k} ({a[k]} vs {b[k]})" for k in a if k != "Zone sizes" and _differs(a, b, k)]
+    if not diff:
+        return "**Same setup** in both runs: any difference is run-to-run variation."
+    return "**What differs:** " + ", ".join(diff) + ". Everything else recorded in both is the same."
 
 
 def comparability_notes(a: dict[str, str], b: dict[str, str]) -> list[str]:
-    """Plain-language warnings about what differs between two runs, so a ratio is not read as pure speed."""
+    """Warnings for the differences that make a ratio mislead. Minor ones are only named by ``difference_line``."""
     notes = []
-    if a.get("Stack profile") != b.get("Stack profile"):
-        notes.append(f"**Different stacks** ({a.get('Stack profile')} and {b.get('Stack profile')}): the libraries, "
-                     "and possibly the SLH-DSA form itself, differ. Differences reflect the software versions, not "
-                     "only speed. Never present them as one result.")
-    elif (a.get("MTL commit"), a.get("liboqs")) != (b.get("MTL commit"), b.get("liboqs")):
-        notes.append("The MTL or liboqs version differs between the runs.")
-    if a.get("CPU") != b.get("CPU"):
+    if _differs(a, b, "Stack profile"):
+        notes.append("**Different stacks:** the libraries, and possibly the SLH-DSA form itself, differ. Never present "
+                     "the two as one result.")
+    if _differs(a, b, "CPU"):
         notes.append("**Different CPUs:** absolute times are not comparable. Ratios between algorithms may still hold.")
-    if a.get("Runs") != b.get("Runs"):
-        notes.append("The number of trials differs, so the intervals have different coverage.")
-    if a.get("Code version") != b.get("Code version"):
-        notes.append("The code version differs.")
-    if not notes:
-        notes.append("Same stack, CPU and trial count: differences are run-to-run variation, which is what a "
-                     "reproducibility check looks for.")
+    if _differs(a, b, "Queries per run"):
+        notes.append("**Different workloads:** response size and cache size grow with the number of queries.")
     return notes
 
 
-def run_ratios(frame_a: pd.DataFrame, frame_b: pd.DataFrame, bands: dict[str, float] | None = None) -> pd.DataFrame:
-    """Run B relative to run A for every algorithm and metric they share (1.0 = identical, above = B is higher)."""
+def run_ratios(frame_a: pd.DataFrame, frame_b: pd.DataFrame, bands: dict[str, float] | None = None,
+               cols: tuple[str, ...] | None = None) -> pd.DataFrame:
+    """Run B relative to run A for every algorithm and metric they share (1.0 = identical, above = B is higher).
+
+    ``cols`` keeps only those metrics; the default is all of them."""
     bands = bands or {}
     keys = [k for k in order_keys(frame_a.key) if k in set(frame_b.key)]
     rows = []
     for k in keys:
         ra, rb = frame_a[frame_a.key == k].iloc[0], frame_b[frame_b.key == k].iloc[0]
-        for col, (title, unit) in METRICS.items():
+        for col, (title, unit) in ALL_METRICS.items():
+            if cols is not None and col not in cols:
+                continue
             a, b = ra[col], rb[col]
             if pd.isna(a) or pd.isna(b) or a <= 0 or b <= 0:
                 continue

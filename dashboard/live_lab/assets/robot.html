@@ -1,0 +1,255 @@
+<style>
+#co-robot { position:fixed; right:8px; bottom:6px; z-index:999980; width:66px; height:75px; padding:0; margin:0; border:0;
+  background:none; cursor:pointer; touch-action:manipulation; filter:drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+#co-robot:focus-visible { outline:2px solid #d0a854; outline-offset:4px; border-radius:20px; }
+#co-robot svg { width:100%; height:100%; overflow:visible; display:block; }
+#co-robot g, #co-robot path, #co-robot circle, #co-robot ellipse { transform-box:fill-box; transform-origin:center; }
+#co-robot .all { transform-origin:50% 100%; animation:cor-bob 3.4s ease-in-out infinite; }
+#co-robot .ant { transform-origin:50% 100%; animation:cor-sway 2.3s ease-in-out infinite; }
+#co-robot .bulb { fill:#636a73; }                                /* grey: no AI model; green: connected to Ollama */
+#co-robot.ai .bulb { fill:#6fb893; filter:drop-shadow(0 0 3px rgba(111,184,147,.95)); animation:cor-glow 2.3s ease-in-out infinite; }
+#co-robot .armR { transform-origin:10% 10%; } #co-robot .armL { transform-origin:90% 10%; }
+#co-robot .lid { transform-origin:50% 0; transform:scaleY(0); animation:cor-blink 5.2s infinite; }
+#co-robot .lidR { animation-delay:.09s; animation-duration:4.3s; }
+#co-robot .tongue { transform-origin:50% 0; transform:scaleY(0); transition:transform .25s; }
+#co-robot .spring { opacity:0; }
+#co-robot .spiral, #co-robot .zzz { display:none; }
+#co-robot .head { transform-origin:50% 100%; }
+#co-robot:hover .tongue { transform:scaleY(1); }
+#co-robot:hover .armR { animation:cor-wave .5s ease-in-out infinite alternate; }
+
+@keyframes cor-bob { 50% { transform:translateY(-3px) rotate(-1.2deg); } }
+@keyframes cor-sway { 0%,100% { transform:rotate(-9deg); } 50% { transform:rotate(11deg); } }
+@keyframes cor-glow { 50% { fill:#a5dcbc; } }
+@keyframes cor-blink { 0%,94%,100% { transform:scaleY(0); } 97% { transform:scaleY(1); } }
+@keyframes cor-wave { from { transform:rotate(-105deg); } to { transform:rotate(-155deg); } }
+@keyframes cor-waveL { from { transform:rotate(105deg); } to { transform:rotate(155deg); } }
+@keyframes cor-spin { to { transform:rotate(360deg); } }
+@keyframes cor-jump { 0%,100% { transform:none; } 15% { transform:scale(1.14,.8); } 45% { transform:translateY(-34px) scale(.93,1.1) rotate(8deg); }
+  75% { transform:scale(1.12,.84); } 88% { transform:scale(.97,1.04); } }
+@keyframes cor-dance { 0%,100% { transform:none; } 25% { transform:translateX(-6px) rotate(-11deg); } 75% { transform:translateX(6px) rotate(11deg); } }
+@keyframes cor-peek { 0%,100% { transform:none; } 25%,50% { transform:translateY(92px); } 62% { transform:translateY(38px) rotate(-8deg); }
+  76% { transform:translateY(38px) rotate(8deg); } }
+@keyframes cor-pop { 0%,100% { transform:none; } 18%,70% { transform:translateY(-21px) rotate(-9deg); } 32%,58% { transform:translateY(-17px) rotate(11deg); }
+  45% { transform:translateY(-23px) rotate(-6deg); } }
+@keyframes cor-showspring { 0%,90%,100% { opacity:0; } 12%,80% { opacity:1; } }
+@keyframes cor-googly { 0% { transform:translate(0,0); } 25% { transform:translate(4px,0); } 50% { transform:translate(0,4px); }
+  75% { transform:translate(-4px,0); } 100% { transform:translate(0,-4px); } }
+@keyframes cor-talk { from { transform:scaleY(.35); } to { transform:scaleY(1.15); } }
+@keyframes cor-zzz { 0% { opacity:0; transform:translate(0,4px); } 40% { opacity:.9; } 100% { opacity:0; transform:translate(7px,-13px); } }
+
+/* Tricks: one at a time, then back to idle. */
+#co-robot.t-wave .armR { animation:cor-wave .32s ease-in-out infinite alternate; }
+#co-robot.t-cheer .armR { animation:cor-wave .24s ease-in-out infinite alternate; }
+#co-robot.t-cheer .armL { animation:cor-waveL .24s ease-in-out infinite alternate; }
+#co-robot.t-cheer .all, #co-robot.t-jump .all { animation:cor-jump .85s ease-in-out 2; }
+#co-robot.t-spin .all { transform-origin:50% 55%; animation:cor-spin .85s cubic-bezier(.5,-.3,.4,1.3) 1; }
+#co-robot.t-dance .all { animation:cor-dance .48s ease-in-out infinite; }
+#co-robot.t-dance .armR { animation:cor-wave .48s infinite alternate; } #co-robot.t-dance .armL { animation:cor-waveL .48s .24s infinite alternate; }
+#co-robot.t-peek .all { animation:cor-peek 3s ease-in-out 1; }
+#co-robot.t-pop .head { animation:cor-pop 2.1s ease-in-out 1; } #co-robot.t-pop .spring { animation:cor-showspring 2.1s 1; }
+#co-robot.t-tongue .tongue, #co-robot.t-pop .tongue, #co-robot.t-googly .tongue { transform:scaleY(1); }
+#co-robot.t-googly .pupil { animation:cor-googly .38s linear infinite; } #co-robot.t-googly .pupilR { animation-direction:reverse; }
+#co-robot.t-wink .lidR { animation:none; transform:scaleY(1); } #co-robot.t-wink .tongue { transform:scaleY(1); }
+
+/* The walk along the bottom of the page. */
+@keyframes cor-step { from { transform:rotate(-20deg) translateY(-3px); } to { transform:rotate(20deg); } }
+@keyframes cor-waddle { from { transform:rotate(-5deg) translateY(-2px); } to { transform:rotate(5deg); } }
+#co-robot .leg { transform-origin:50% 0; }
+#co-robot.walking .legL { animation:cor-step .3s ease-in-out infinite alternate; }
+#co-robot.walking .legR { animation:cor-step .3s ease-in-out infinite alternate-reverse; }
+#co-robot.walking .all { animation:cor-waddle .3s ease-in-out infinite alternate; }
+
+/* States that come from the chat. */
+#co-robot.s-thinking .pupil { display:none; } #co-robot.s-thinking .spiral { display:block; animation:cor-spin 1s linear infinite; }
+#co-robot.s-thinking .bulb { animation-duration:.45s; } #co-robot.s-thinking .ant { animation-duration:.5s; }
+#co-robot.s-talking .mouth { animation:cor-talk .17s ease-in-out infinite alternate; }
+#co-robot.s-sleeping .all, #co-robot.s-sleeping .ant, #co-robot.s-sleeping .bulb { animation:none; }
+#co-robot.s-sleeping .head { transform:rotate(9deg); } #co-robot.s-sleeping .lid { animation:none; transform:scaleY(1); }
+#co-robot.s-sleeping .zzz { display:block; } #co-robot.s-sleeping .zzz text { animation:cor-zzz 4s steps(8) infinite; }
+#co-robot.s-sleeping .zzz text + text { animation-delay:2s; }
+
+#co-robot-say { position:fixed; right:80px; bottom:40px; z-index:999980; max-width:210px; padding:9px 13px; border-radius:14px 14px 3px 14px;
+  background:#262422; color:#d3cdc2; border:1px solid rgba(208,168,84,.42); font:500 13.5px/1.4 "Source Sans Pro","Source Sans 3",system-ui,sans-serif;
+  cursor:pointer; opacity:0; transform:translateX(8px) scale(.94); transform-origin:100% 100%; transition:opacity .22s, transform .22s; pointer-events:none;
+  box-shadow:0 6px 18px rgba(0,0,0,.4); text-align:left; }
+#co-robot-say.on { opacity:1; transform:none; pointer-events:auto; }
+@media (max-width:640px) { #co-robot-say { max-width:170px; } }
+@media (prefers-reduced-motion: reduce) { #co-robot *, #co-robot { animation:none !important; transition:none !important; } }
+@media print { #co-robot, #co-robot-say { display:none; } }
+</style>
+<button type="button" id="co-robot" style="display:none" aria-label="Ask Rungo, the helper robot" title="Ask Rungo">
+<svg viewBox="0 0 84 96" aria-hidden="true">
+  <g class="all">
+    <!-- legs and feet -->
+    <g class="leg legL"><path d="M33 82v7" stroke="#59616b" stroke-width="5" stroke-linecap="round"/><path d="M25 92a7 5 0 0 1 14 0z" fill="#b98a4a"/></g>
+    <g class="leg legR"><path d="M50 82v7" stroke="#59616b" stroke-width="5" stroke-linecap="round"/><path d="M45 92a7 5 0 0 1 14 0z" fill="#b98a4a"/></g>
+    <!-- arms -->
+    <g class="armL"><path d="M25 66C17 67 13 71 12 77" fill="none" stroke="#59616b" stroke-width="4.5" stroke-linecap="round"/><circle cx="12" cy="78" r="4.4" fill="#b98a4a"/></g>
+    <g class="armR"><path d="M59 66C67 67 71 71 72 77" fill="none" stroke="#59616b" stroke-width="4.5" stroke-linecap="round"/><circle cx="72" cy="78" r="4.4" fill="#b98a4a"/></g>
+    <!-- body, with a small ladder on the chest -->
+    <rect x="25" y="59" width="34" height="25" rx="9" fill="#4c7f7a"/>
+    <path d="M37 64v15M47 64v15M37 68h10M37 72h10M37 76h10" stroke="#d8b36a" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <path class="spring" d="M42 61l-5-4 10-4-10-4 10-4-5-4" fill="none" stroke="#9aa2ab" stroke-width="2.4" stroke-linejoin="round"/>
+    <g class="head">
+      <g class="ant"><path d="M42 20C39 14 46 12 42 7" fill="none" stroke="#7d858f" stroke-width="3" stroke-linecap="round"/><circle class="bulb" cx="42" cy="5.5" r="4.6" fill="#c98b3c"/></g>
+      <rect x="9" y="33" width="7" height="13" rx="3" fill="#b98a4a"/><rect x="68" y="33" width="7" height="13" rx="3" fill="#b98a4a"/>
+      <path d="M24 19h36c7 0 11 4 11 11v20c0 7-5 11-12 11H25c-7 0-12-4-12-11V30c0-7 4-11 11-11z" fill="#5f9b94"/>
+      <path d="M24 19h36c7 0 11 4 11 11v3C56 25 30 25 13 33v-3c0-7 4-11 11-11z" fill="#78b0a7" opacity=".65"/>
+      <!-- one huge eye, one small one, and eyebrows that disagree -->
+      <path d="M18 22l14-4M55 24l10 3" stroke="#2d3b3a" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="30" cy="35" r="12" fill="#ddd6c6" stroke="#2d3b3a" stroke-width="2"/>
+      <circle cx="57" cy="36" r="7.6" fill="#ddd6c6" stroke="#2d3b3a" stroke-width="2"/>
+      <g class="look" data-r="5.2"><g class="pupil"><circle cx="30" cy="35" r="5" fill="#1d2423"/><circle cx="28.4" cy="33.4" r="1.5" fill="#ddd6c6"/></g></g>
+      <g class="look" data-r="3"><g class="pupil pupilR"><circle cx="57" cy="36" r="3.2" fill="#1d2423"/><circle cx="56" cy="35" r="1" fill="#ddd6c6"/></g></g>
+      <path class="spiral" d="M30 35c1-2 4-1 4 1 0 3-4 5-7 3-4-2-3-8 1-9 6-2 11 4 9 9" fill="none" stroke="#1d2423" stroke-width="1.8" stroke-linecap="round"/>
+      <path class="spiral" d="M57 36c.6-1.300 2.500-.6 2.500.7 0 2-2.600 3-4.400 1.800-2.500-1.500-1.500-5 1-5.500" fill="none" stroke="#1d2423" stroke-width="1.500" stroke-linecap="round"/>
+      <path class="lid lidL" d="M17.500 35a12.500 12.500 0 0 1 25 0a12.500 12.500 0 0 1-25 0z" fill="#4f857f"/>
+      <path class="lid lidR" d="M49 36a8 8 0 0 1 16 0a8 8 0 0 1-16 0z" fill="#4f857f"/>
+      <!-- crooked grin with a missing tooth -->
+      <g class="mouth"><path d="M24 49c11 4 24 3 37-3-1 9-9 13-18 13-10 0-17-3-19-10z" fill="#2a1f1f"/>
+        <path d="M27 50.200l.7 4.300 5-.1.300-3.100zM40 51.600l.200 4 5.300-.3-.200-4.100zM47 50.800l.6 3.900 4.800-1.200-.700-3.900z" fill="#ddd6c6"/></g>
+      <path class="tongue" d="M36 56h11v7a5.500 5.500 0 0 1-11 0z" fill="#b96a6a"/>
+    </g>
+  </g>
+  <g class="zzz" font-family="system-ui,sans-serif" font-weight="700" fill="#9aa2ab"><text x="62" y="18" font-size="13">z</text><text x="69" y="10" font-size="10">z</text></g>
+</svg>
+</button>
+<div id="co-robot-say" role="status"></div>
+<script>
+(function () {
+  const WALK_EVERY = 45000, WALK_SPEED = 110;   // milliseconds from the start of one walk to the next; pixels per second
+  const bot = document.getElementById("co-robot"), say = document.getElementById("co-robot-say");
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const TRICKS = [["wave", 2600], ["jump", 1700], ["spin", 900], ["dance", 3200], ["peek", 3000], ["pop", 2100], ["tongue", 1800],
+                  ["googly", 2200], ["wink", 1100], ["cheer", 1700]];
+  const LINES = ["Psst! Ask me what a Merkle ladder is.", "I climb ladders for a living. Ask me why.",
+    "Signatures got fat. I know why.", "Lost? Ask me what is on this page.", "My left eye reads packets. My right eye judges them.",
+    "Beep! I answer from real results only.", "Ask me the downsides. I'm honest, not polite.",
+    "Poke me. I'm bolted on tight.", "Is it production ready? Go on, ask me."];
+  let state = "", gone = 99, last = -1, line = Math.floor(Math.random() * LINES.length), trickEnd = 0, sayEnd = 0;
+  let walk = "";                                // "" in the corner, "go" on the way, "stop" at the far end
+  const timers = [];
+  const later = (f, ms) => { const t = setTimeout(f, ms); timers.push(t); return t; };
+
+  function trick(name) {
+    if (calm || state !== "idle" || walk === "go") return;
+    let i = TRICKS.findIndex(t => t[0] === name);
+    while (i < 0 || (!name && i === last)) i = Math.floor(Math.random() * TRICKS.length);
+    last = i;
+    clearTrick();
+    bot.classList.add("t-" + TRICKS[i][0]);
+    trickEnd = later(clearTrick, TRICKS[i][1]);
+  }
+  function clearTrick() { clearTimeout(trickEnd); TRICKS.forEach(t => bot.classList.remove("t-" + t[0])); }
+  function hush() { clearTimeout(sayEnd); say.classList.remove("on"); }
+  function speak(text) { say.textContent = text; say.classList.add("on"); clearTimeout(sayEnd); sayEnd = later(hush, 5200); }
+
+  // Stroll to the left, show off, stroll back. Never over the sidebar, and never while somebody is using the chat.
+  let leg = 0;
+  function stepTo(x, then) {
+    const at = new DOMMatrix(getComputedStyle(bot).transform).m41, ms = Math.abs(x - at) / WALK_SPEED * 1000;
+    clearTrick();
+    walk = "go";
+    bot.classList.add("walking");
+    bot.style.transition = `transform ${ms}ms linear`;
+    bot.style.transform = `translateX(${x}px)`;
+    clearTimeout(leg);
+    leg = later(() => { bot.classList.remove("walking"); then(); }, ms);
+  }
+  const home = () => stepTo(0, () => { walk = ""; });
+  function hurryHome() {
+    clearTimeout(leg);
+    bot.classList.remove("walking");
+    bot.style.transition = "transform .45s ease-out";
+    bot.style.transform = "";
+    walk = "";
+  }
+  const free = () => !calm && !document.hidden && state === "idle" && !isOpen() && !hasNote() && bot.style.display !== "none";
+  function stroll() {
+    if (!free() || walk) return;
+    const side = document.querySelector("[data-testid='stSidebar'][aria-expanded='true']");
+    const room = innerWidth - 90 - (side ? side.getBoundingClientRect().right : 0);
+    if (room < 120) return;
+    hush();
+    stepTo(-Math.round(room * (.55 + Math.random() * .4)), () => {
+      walk = "stop";
+      trick(["cheer", "pop", "dance", "googly"][Math.floor(Math.random() * 4)]);
+      leg = later(home, 3600);
+    });
+  }
+  // Hold still for somebody who wants to click, and go back when they leave.
+  bot.addEventListener("pointerenter", () => {
+    if (!walk) return;
+    clearTimeout(leg);
+    const at = new DOMMatrix(getComputedStyle(bot).transform).m41;
+    bot.classList.remove("walking");
+    bot.style.transition = "none";
+    bot.style.transform = `translateX(${at}px)`;
+    walk = "stop";
+  });
+  bot.addEventListener("pointerleave", () => { if (walk) { clearTimeout(leg); leg = later(home, 700); } });
+  (function next() { later(() => { stroll(); next(); }, WALK_EVERY); })();
+
+  // The chat lives in Streamlit; a hidden button opens it and a marker says what the robot is doing.
+  const marker = () => document.querySelector(".co-bot-state");
+  const isOpen = () => !!document.querySelector(".st-key-co_bot_panel");
+  const hasNote = () => !!document.querySelector(".st-key-co_bot_note");  // it is explaining the lab: stay beside the note
+  let noted = false;
+  let pressing = 0;
+  function toggle() {
+    const was = isOpen();
+    hush();
+    sessionStorage.setItem("coRobotMet", "1");
+    if (!was) trick("cheer");
+    clearTimeout(pressing);
+    // A click while the page is still loading can get lost, so press again until the panel has changed.
+    (function press(left) {
+      if (isOpen() !== was || !left) return;
+      const b = document.querySelector(".st-key-co_bot_toggle button");
+      if (b) b.click();
+      pressing = later(() => press(left - 1), b ? 2500 : 200);
+    })(12);
+  }
+  bot.onclick = toggle;
+  say.onclick = toggle;
+
+  // Streamlit redraws the marker, so look at it regularly instead of holding on to it.
+  const poll = setInterval(() => {
+    const m = marker();
+    gone = m ? 0 : gone + 1;
+    const hide = gone > 24;                     // six seconds without it: turned off
+    bot.style.display = hide ? "none" : "";
+    if (hide) return hush();
+    if (!m) return;
+    const ai = !!document.querySelector(".co-bot-ai");
+    if (ai !== bot.classList.contains("ai")) { bot.classList.toggle("ai", ai); bot.title = ai ? "Ask Rungo (AI on)" : "Ask Rungo"; }
+    const now = (String(m.className).match(/is-(\w+)/) || [])[1] || "idle";
+    if (now !== state) { if (now !== "idle") clearTrick(); state = now; ["thinking", "talking", "sleeping"].forEach(s => bot.classList.toggle("s-" + s, s === now)); }
+    if (isOpen() || hasNote()) hush();
+    if (walk && (isOpen() || hasNote() || state !== "idle")) hurryHome();
+    if (hasNote() !== noted) { noted = !noted; if (noted) trick("wave"); }
+  }, 250);
+
+  // Both eyes follow the pointer, each at its own pace.
+  const looks = [...bot.querySelectorAll(".look")];
+  const follow = e => {
+    if (calm || state === "sleeping") return;
+    const b = bot.getBoundingClientRect(), dx = e.clientX - (b.left + b.width / 2), dy = e.clientY - (b.top + b.height * .37), d = Math.hypot(dx, dy) || 1;
+    looks.forEach(l => { const r = Math.min(+l.dataset.r, d / 14); l.style.transform = `translate(${dx / d * r}px,${dy / d * r}px)`; });
+  };
+  document.addEventListener("pointermove", follow, { passive: true });
+
+  // Tricks every few seconds; a line now and then, much less often once the visitor has met the robot.
+  (function perform() { later(() => { if (!document.hidden && !isOpen()) trick(); perform(); }, 6500 + Math.random() * 6000); })();
+  (function chat(first) {
+    const met = sessionStorage.getItem("coRobotMet");
+    later(() => {
+      if (free() && !walk) { trick("wave"); speak(LINES[line++ % LINES.length]); }
+      chat(false);
+    }, first ? 3500 : (met ? 150000 : 32000) + Math.random() * 12000);
+  })(true);
+
+  window.__coRobot = { stop() { clearInterval(poll); timers.forEach(clearTimeout); document.removeEventListener("pointermove", follow); }, trick, speak, stroll };
+})();
+</script>

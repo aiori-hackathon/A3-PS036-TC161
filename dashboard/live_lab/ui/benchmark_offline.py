@@ -11,7 +11,7 @@ import streamlit as st
 from live_lab import compare_hub, driver, image_job, images, offline_job, minimal
 from live_lab import glossary as gl
 from live_lab import suite as suite_mod
-from live_lab.ui.common import ROOT, _go, _store, activity, cfg, sb
+from live_lab.ui.common import ROOT, _go, _store, activity, box, cfg, load_strip, sb
 from live_lab.ui.compare_page import _cmp_offline_run
 
 
@@ -56,7 +56,7 @@ def _offline_plan(preset: str) -> None:
     except (OSError, ValueError):
         st.warning(f"Cannot read {path.name}.")
         return
-    with st.container(border=True):
+    with box("offline_plan"):
         st.markdown(f"**Planned run · {offline_job.PRESETS[preset]['title']}**")
         a = st.columns(4)
         a[0].metric(gl.label("zone_size") + "s", len(conf.get("datasets", [])), help=gl.tip("zone_size"))
@@ -87,7 +87,7 @@ def _offline_progress() -> None:
 
 
 def _offline_running(s: dict) -> None:
-    with st.container(border=True):
+    with box("offline_running"):
         st.markdown(f"**Offline benchmark running** · {offline_job.PRESETS[s.get('preset', 'quick')]['title']}")
         _offline_progress()
         if st.button("Cancel benchmark", key="btn_cancel_offline"):
@@ -202,4 +202,5 @@ def benchmark_offline_results() -> None:
         st.caption(f"Each ratio is against {compare_hub.short(base)}; lower is better. "
                    f"{compare_hub.stats_label(run)} Details: {facts['Zone sizes']}.")
         st.button("Open in Compare →", on_click=_open_offline_in_compare, args=(rid,), key="bench_offline_to_cmp")
+    load_strip(compare_hub.offline_load(path), "bench", facts["CPU"])
     _offline_downloads(path, rid, ds, table)

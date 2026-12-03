@@ -19,7 +19,8 @@ HEIGHT = 196  # px; keep Home on one screen without a scrollbar
 _MARK_PX = 220  # the mark is read back as dots, so it does not need to be large
 
 
-def _mark_data_uri() -> str:
+@st.cache_data(show_spinner=False)
+def mark_data_uri() -> str:
     """The team mark as a small PNG data URI, or '' when it is not available."""
     symbol, _full = _brand()
     if symbol is None:
@@ -37,7 +38,7 @@ def _mark_data_uri() -> str:
 @st.cache_data(show_spinner=False)
 def _page(stamp: float) -> str:
     """The page with the mark inlined; ``stamp`` is the asset's mtime, so an edited asset is picked up."""
-    return ASSET.read_text(encoding="utf-8").replace("__LOGO__", _mark_data_uri())
+    return ASSET.read_text(encoding="utf-8").replace("__LOGO__", mark_data_uri())
 
 
 def available() -> bool:

@@ -344,7 +344,7 @@ from live_lab.shapes import (  # noqa: E402,F401
     _TLD_RE, _int_list, _total_names, custom_shape, exact_rrsigs, format_duration, shape_for, shape_stats,
 )
 from live_lab.lab import (  # noqa: E402,F401
-    DIG_MAX_ARGS, DIG_PLAIN_FLAGS, DIG_VALUE_FLAGS, NAMES, SCENARIO_ALGS, STAT_KEYS, LabHandle,
+    DIG_MAX_ARGS, DIG_PLAIN_FLAGS, DIG_VALUE_FLAGS, NAMES, SCENARIO_ALGS, STAT_KEYS, LabHandle, docker_problem, is_up,
     _lab_name, _reclaim_fixed_lab_names, activate, capture_target, client_exec, compose_cmd,
     check_probe_args, container_logs, example_names, dig, dig_argv, dig_presets, down, flush, probe, prepare, prepare_command,
     prepare_container_name, query_presets, run_benchmark, sanitize_label, sign_trials, sld_server_ip,

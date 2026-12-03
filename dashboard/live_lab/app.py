@@ -1,4 +1,4 @@
-"""Cipherops · MTL DNSSEC Lab — control room for the multi-zone stack.
+"""CipherOps · MTL DNSSEC Lab — control room for the multi-zone stack.
 
     streamlit run dashboard/live_lab/app.py
 
@@ -9,6 +9,7 @@ track checks its own images first and keeps its controls in the sidebar and its 
 
 from __future__ import annotations
 
+import base64
 import importlib
 import json
 import subprocess
@@ -24,6 +25,7 @@ from live_lab import compare, compare_hub, decode, driver  # noqa: E402
 from live_lab import artifacts, lab, lanes, minimal, plugins, shapes  # noqa: E402
 from live_lab import glossary as gl, image_job, images, jobs, offline_job, prepare_job, prepare_story  # noqa: E402
 from live_lab import suite as suite_mod, suite_report  # noqa: E402
+from live_lab import bot, doctor, lab_guide  # noqa: E402
 
 minimal = importlib.reload(minimal)
 compare = importlib.reload(compare)
@@ -46,12 +48,15 @@ suite_mod = importlib.reload(suite_mod)
 prepare_job = importlib.reload(prepare_job)  # after suite_mod: it uses the suite's process helpers
 plugins = importlib.reload(plugins)  # before adopt UI: Adoption reads stack helpers from here
 lanes = importlib.reload(lanes)
+lab_guide = importlib.reload(lab_guide)  # after prepare_job
+doctor = importlib.reload(doctor)
+bot = importlib.reload(bot)  # after everything it reads results with
 
-st.set_page_config(page_title="Cipherops · MTL DNSSEC Lab", layout="wide", page_icon="🛰️")
+st.set_page_config(page_title="CipherOps · MTL DNSSEC Lab", layout="wide", page_icon="🛰️")
 
 from live_lab.ui import (  # noqa: E402
     activity, adopt, benchmark_offline, benchmark_simulated, common, compare_page, dock, hero, home,
-    lab as lab_tile, learn, live, reset, setup, track_offline, track_simulated,
+    lab as lab_tile, learn, live, reset, robot, setup, track_offline, track_simulated,
 )
 
 common = importlib.reload(common)
@@ -70,17 +75,52 @@ adopt = importlib.reload(adopt)
 dock = importlib.reload(dock)
 hero = importlib.reload(hero)
 home = importlib.reload(home)
+robot = importlib.reload(robot)
 
 _CSS = """
 <style>
+/* One look for every page: Home's dark grey cards, blue for what is selected, red only for warnings. */
+:root{--co-page:#151515;--co-side:#191919;--co-field:#121212;--co-text:#c6c6c6;
+  --co-card:#1d1d1d;--co-line:rgba(250,250,250,.09);--co-blue:#56688f;--co-glow:#76819a;--co-pick:#d0d4dc}
+/* The same surfaces and soft text as .streamlit/config.toml, so a server started before a change there still matches. */
+.stApp{background:var(--co-page) !important;color:var(--co-text) !important}
+[data-testid="stSidebar"]{background-color:var(--co-side) !important;color:var(--co-text) !important}
+[data-testid="stSidebarContent"]{background:transparent !important;color:var(--co-text) !important;
+  text-shadow:0 0 3px #191919,0 0 6px #191919}  /* keeps the text clear of the picture behind it */
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"]{color:#b4b4b4 !important}
+[data-testid="stHeader"]{background:transparent !important}
+.stApp :is(h1,h2,h3,h4,h5,h6),.stApp [data-testid="stMetricValue"],.stApp [data-testid="stWidgetLabel"]{color:var(--co-text)}
+[data-testid="stCaptionContainer"]{color:#a0a0a0 !important;opacity:1 !important}  /* small text stays readable */
+[class*="st-key-co_box_"]{background:var(--co-card);border-color:var(--co-line) !important;border-radius:.75rem !important}
+[data-testid="stExpander"] details{background:var(--co-card);border-color:var(--co-line);border-radius:.75rem}
+[data-testid="stButtonGroup"] button[data-selected="true"]{
+  background:rgba(118,129,154,.18) !important;border-color:var(--co-glow) !important;color:var(--co-pick) !important}
+[data-testid="stTab"][aria-selected="true"],[data-testid="stTab"]:hover{color:var(--co-pick) !important}
+/* Selected items in a list. */
+[data-tag]{background:rgba(118,129,154,.22) !important;color:var(--co-pick) !important}
+/* Every field is a visible box: darker than the page and the cards, with an outline that brightens while typing. */
+.stApp :is([data-testid="stTextInputRootElement"],[data-testid="stNumberInputContainer"],
+  [data-testid="stTextAreaRootElement"],.react-aria-ComboBox > [role="group"]):not(:has([aria-invalid="true"])){
+  background:var(--co-field);border-color:rgba(250,250,250,.2)}
+.stApp :is([data-testid="stTextInputRootElement"],[data-testid="stNumberInputContainer"],
+  [data-testid="stTextAreaRootElement"],.react-aria-ComboBox > [role="group"]):not(:has([aria-invalid="true"])):focus-within{
+  border-color:var(--co-glow)}
+.st-key-rs_go button:enabled{background:#a8444a;border-color:#a8444a}  /* deleting stays red */
+/* Compare: the results are the largest thing on the page, green only where the candidate is better. */
+[data-testid="stColumn"]:has([class*="st-key-co_box_chart_"]) > [data-testid="stVerticalBlock"],
+[data-testid="stLayoutWrapper"]:has(> [class*="st-key-co_box_chart_"]),[class*="st-key-co_box_chart_"]{height:100%}
+[class*="st-key-co_box_gain"]{container-type:inline-size;height:100%}
+[class*="st-key-co_box_gain"] [data-testid="stMetricValue"]{font-size:clamp(1.4rem,15.5cqi,2.5rem);font-weight:700;line-height:1.25}
+[class*="st-key-co_box_gain_better"] [data-testid="stMetricValue"]{color:#7fbf9f}
+[class*="st-key-co_box_gain_worse"] [data-testid="stMetricValue"]{color:#cdb57c}
 /* Streamlit's wide layout leaves ~6rem above and ~10rem below the page; Home then needs a scrollbar. */
 [data-testid="stMainBlockContainer"]{padding-top:2.75rem;padding-bottom:1.5rem}
 .co-chip{display:inline-block;padding:2px 11px;border-radius:999px;font-size:.78rem;
   font-weight:600;letter-spacing:.01em;vertical-align:middle}
-.co-ok{background:#0f3d2b;color:#6df0b0}
-.co-warn{background:#47360a;color:#ffd166}
-.co-idle{background:#2a2f3a;color:#b6bdcc}
-.co-info{background:#0e2f52;color:#7cc4ff}
+.co-ok{background:#1f3029;color:#8fbfa6}
+.co-warn{background:#352e1c;color:#cdb57c}
+.co-idle{background:#2a2a2a;color:#adadad}
+.co-info{background:#272b33;color:#a3b1c9}
 .co-hero h1{margin-bottom:.1rem}
 .co-sub{opacity:.75;margin-top:0}
 .co-strip{margin:.2rem 0 .8rem 0;opacity:.95}
@@ -92,7 +132,7 @@ _CSS = """
 .co-steps{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .55rem;margin:.2rem 0 0}
 .co-step{display:inline-flex;align-items:center;gap:.4rem;font-weight:600}
 .co-n{display:inline-flex;align-items:center;justify-content:center;width:1.35rem;height:1.35rem;
-  border-radius:999px;background:#ff4b4b;color:#fff;font-size:.75rem;font-weight:700;line-height:1;flex:none}
+  border-radius:999px;background:var(--co-blue);color:#e0e0e0;font-size:.75rem;font-weight:700;line-height:1;flex:none}
 .co-arr{opacity:.4;font-weight:500}
 /* Sidebar: brand, About, and a compact testbed status list. */
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p{margin-bottom:.2rem}
@@ -105,11 +145,11 @@ _CSS = """
 .co-sb-row{display:grid;grid-template-columns:10px minmax(0,1fr);column-gap:.55rem;row-gap:.1rem;
   align-items:start;margin:.42rem 0}
 .co-sb-dot{width:8px;height:8px;border-radius:50%;margin-top:.42rem;background:rgba(250,250,250,.28);flex:none}
-.co-sb-dot.on{background:#5BE7A9;box-shadow:0 0 0 3px rgba(91,231,169,.12)}
+.co-sb-dot.on{background:#6fb893}
 .co-sb-label{font-size:.92rem;font-weight:600;line-height:1.35}
 .co-sb-val{grid-column:2;font:400 .78rem ui-monospace,"Cascadia Code",Consolas,monospace;
-  color:rgba(233,241,255,.62);overflow-wrap:anywhere}
-/* Track steps: one coral number, not a radio dot plus a circled digit. */
+  color:#9a9a9a;overflow-wrap:anywhere}
+/* Track steps: one blue number, not a radio dot plus a circled digit. */
 .st-key-step_offline [data-testid="stRadioGroup"],
 .st-key-step_simulated [data-testid="stRadioGroup"]{counter-reset:cotrack;gap:1.15rem}
 .st-key-step_offline [data-testid="stRadioOption"] > div > div:first-child,
@@ -120,11 +160,11 @@ _CSS = """
 .st-key-step_offline [data-testid="stRadioGroup"] [data-testid="stMarkdownContainer"] p::before,
 .st-key-step_simulated [data-testid="stRadioGroup"] [data-testid="stMarkdownContainer"] p::before{
   counter-increment:cotrack;content:counter(cotrack);display:inline-flex;align-items:center;
-  justify-content:center;width:1.35rem;height:1.35rem;border-radius:999px;background:#2a2f3a;
-  color:#d5dbe6;font-size:.75rem;font-weight:700;line-height:1;flex:none}
+  justify-content:center;width:1.35rem;height:1.35rem;border-radius:999px;background:#2e2e2e;
+  color:#c6c6c6;font-size:.75rem;font-weight:700;line-height:1;flex:none}
 .st-key-step_offline [data-selected="true"] [data-testid="stMarkdownContainer"] p::before,
 .st-key-step_simulated [data-selected="true"] [data-testid="stMarkdownContainer"] p::before{
-  background:#ff4b4b;color:#fff}
+  background:var(--co-blue);color:#e0e0e0}
 </style>
 """
 
@@ -141,20 +181,20 @@ def _lab_revision() -> str:
 
 _ABOUT_ASSET = Path(__file__).parent / "assets" / "about.html"
 
-# About + maximize sit together in the app header band (left of Deploy), not in the sidebar.
+# Full screen sits in the app header band, beside Streamlit's menu, on every page; About sits with it on Home only.
 _CHROME_TEMPLATE = r"""
 <style>
   html, body { margin: 0; background: transparent; overflow: hidden; }
   .bar { display: flex; align-items: center; gap: 6px; justify-content: flex-end; height: 34px;
          font: 13px "Source Sans Pro", "Source Sans 3", system-ui, sans-serif; }
-  .bar button { height: 32px; border-radius: 8px; cursor: pointer; color: #fafafa;
-                background: rgba(38,39,48,.94); border: 1px solid rgba(250,250,250,.2); }
-  .bar button:hover { border-color: #ff4b4b; color: #ff4b4b; }
+  .bar button { height: 32px; border-radius: 8px; cursor: pointer; color: #c6c6c6;
+                background: rgba(32,32,32,.94); border: 1px solid rgba(250,250,250,.2); }
+  .bar button:hover { border-color: #76819a; color: #d0d4dc; }
   .bar #about { padding: 0 12px; font: inherit; font-weight: 600; letter-spacing: .01em; }
   .bar #fs { width: 32px; padding: 0; font-size: 15px; line-height: 1; }
 </style>
 <div class="bar">
-  <button type="button" id="about" title="About this lab">About</button>
+  __ABOUT__
   <button type="button" id="fs" title="Full screen" aria-label="Full screen">&#x26F6;</button>
 </div>
 <script>
@@ -162,9 +202,9 @@ _CHROME_TEMPLATE = r"""
   const PANEL = __PANEL__;
   const frame = window.frameElement;
   if (frame) {
-    // Sit just under Streamlit's Deploy/menu row so both buttons stay visible and off the hero.
-    Object.assign(frame.style, { position: "fixed", top: "3.75rem", right: "1.5rem",
-      width: "124px", height: "36px", zIndex: "1000", border: "none", background: "transparent" });
+    // On the same line as Streamlit's menu, to its left.
+    Object.assign(frame.style, { position: "fixed", top: ".82rem", right: "3.4rem",
+      width: document.getElementById("about") ? "124px" : "36px", height: "36px", zIndex: "999991", border: "none", background: "transparent" });
     const slot = frame.closest("[data-testid='stElementContainer'], .stElementContainer, .element-container");
     if (slot) Object.assign(slot.style, { height: "0", margin: "0", padding: "0", overflow: "visible" });
   }
@@ -185,6 +225,18 @@ _CHROME_TEMPLATE = r"""
     sync();
   } catch (e) { fsBtn.title = "Press F11 for full screen"; fsBtn.disabled = true; }
 
+  // About takes the whole page, so the sidebar closes with it and comes back only if it was open before.
+  const sidebarOpen = () => {
+    const s = doc.querySelector("[data-testid='stSidebar']");
+    return !!s && s.getAttribute("aria-expanded") !== "false";
+  };
+  function setSidebar(open) {
+    if (sidebarOpen() === open) return;
+    const b = doc.querySelector(open ? "[data-testid='stExpandSidebarButton']"
+                                     : "[data-testid='stSidebarCollapseButton'] button");
+    if (b) b.click();
+  }
+
   function ensurePanel() {
     let root = doc.getElementById("co-about-root");
     const version = String(PANEL.length);
@@ -195,7 +247,11 @@ _CHROME_TEMPLATE = r"""
     root.dataset.v = version;
     root.innerHTML = PANEL;
     doc.body.appendChild(root);
-    const close = () => root.classList.remove("open");
+    const close = () => {
+      if (!root.classList.contains("open")) return;
+      root.classList.remove("open");
+      if (root.dataset.sidebar === "open") setSidebar(true);
+    };
     root.querySelector(".ab-close").onclick = close;
     root.querySelector(".ab-backdrop").onclick = close;
     if (win.__coAboutKey) doc.removeEventListener("keydown", win.__coAboutKey);
@@ -203,24 +259,55 @@ _CHROME_TEMPLATE = r"""
     doc.addEventListener("keydown", win.__coAboutKey);
     return root;
   }
-  document.getElementById("about").onclick = () => {
+  const about = document.getElementById("about");
+  if (about) about.onclick = () => {
     const root = ensurePanel();
+    if (!root.classList.contains("open")) root.dataset.sidebar = sidebarOpen() ? "open" : "closed";
     root.classList.add("open");
+    setSidebar(false);
     root.querySelector(".ab-scroll").scrollTop = 0;
+    win.focus();
+    root.querySelector(".ab-close").focus();  // so Escape reaches the page, not this frame
   };
 })();
 </script>
 """
 
 
-def _chrome_html(revision: str) -> str:
-    panel = _ABOUT_ASSET.read_text(encoding="utf-8").replace("__REV__", revision or "local")
-    return _CHROME_TEMPLATE.replace("__PANEL__", json.dumps(panel).replace("</", "<\\/"))
+# A quantum computer's hanging cooler behind the sidebar: our own 3D render, so it needs no licence or credit.
+_SIDEBAR_ART = Path(__file__).parent / "assets" / "sidebar_quantum.webp"
+# How strongly the picture shows, in percent: 0 hides it, 100 is the picture as it is. Pages full of settings show less of it.
+_SIDEBAR_ART_HOME = 22
+_SIDEBAR_ART_OTHER = 7
 
 
-def _chrome_bar() -> None:
-    """About + maximize in the header band, left of Streamlit's Deploy control."""
-    common._embed_html(_chrome_html(_lab_revision()), height=1)
+@st.cache_data(show_spinner=False)
+def _sidebar_art_uri(stamp: float) -> str:
+    """The picture as a data URI; ``stamp`` is its mtime, so a replaced picture is picked up."""
+    return "data:image/webp;base64," + base64.b64encode(_SIDEBAR_ART.read_bytes()).decode("ascii")
+
+
+def _sidebar_art(mode: str) -> None:
+    if not _SIDEBAR_ART.is_file():
+        return
+    dim = 1 - (_SIDEBAR_ART_HOME if mode == "home" else _SIDEBAR_ART_OTHER) / 100
+    st.html(f"""<style>[data-testid="stSidebar"]{{background-image:
+linear-gradient(rgba(25,25,25,{dim:.2f}),rgba(25,25,25,{dim:.2f})),url("{_sidebar_art_uri(_SIDEBAR_ART.stat().st_mtime)}") !important;
+background-size:cover !important;background-position:65% bottom !important;background-repeat:no-repeat !important}}</style>""")
+
+
+def _chrome_html(revision: str, about: bool) -> str:
+    panel = (_ABOUT_ASSET.read_text(encoding="utf-8").replace("__REV__", revision or "local")
+             .replace("__LOGO__", hero.mark_data_uri()))
+    button = '<button type="button" id="about" title="About this lab">About</button>' if about else ""
+    return _CHROME_TEMPLATE.replace("__ABOUT__", button).replace("__PANEL__", json.dumps(panel).replace("</", "<\\/"))
+
+
+def _chrome_bar(mode: str) -> None:
+    """Full screen, and About on Home, in the header band; Streamlit's running sign moves left to make room."""
+    home_page = mode == "home"
+    st.html(f'<style>[data-testid="stStatusWidget"]{{margin-right:{"8.6rem" if home_page else "3rem"}}}</style>')
+    common._embed_html(_chrome_html(_lab_revision(), about=home_page), height=1)
 
 
 # ─────────────────────────── ENTRY POINT ───────────────────────────
@@ -244,7 +331,7 @@ def _minimal_gate() -> bool:
     if not minimal.enabled() or not secret or st.session_state.get("minimal_ok"):
         return True
     import hmac
-    st.markdown("## 🛰️ Cipherops · MTL DNSSEC Lab")
+    st.markdown("## 🛰️ CipherOps · MTL DNSSEC Lab")
     st.info(minimal.NOTICE)
     with st.form("minimal_login"):
         typed = st.text_input("Access code", type="password", help="Shared with the evaluators by the team.")
@@ -261,8 +348,7 @@ def main() -> None:
     st.markdown(_CSS, unsafe_allow_html=True)
     if not _minimal_gate():
         return
-    common.chrome_bar = None  # About + maximize are in the header band, not the sidebar
-    _chrome_bar()
+    common.chrome_bar = None  # full screen and About are in the header band, not the sidebar
     symbol, _full = common._brand()
     if symbol is not None:
         st.logo(symbol, icon_image=symbol, size="large")  # top-left on Home and on every tile
@@ -273,6 +359,8 @@ def main() -> None:
     if not minimal.mode_allowed(mode):  # checked on every run, not only when the page is opened
         common._go("home")
         mode = st.session_state.nav
+    _chrome_bar(mode)
+    _sidebar_art(mode)
     if minimal.enabled():
         st.info(minimal.NOTICE + "  \n" + minimal.FULL_EXPERIENCE)
 
@@ -293,6 +381,7 @@ def main() -> None:
         home.home_page(h, stt)
     else:
         PAGES[mode](h, stt)
+    robot.render(mode, common.lab_state(h, stt))
 
 
 if __name__ == "__main__":

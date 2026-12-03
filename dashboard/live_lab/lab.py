@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -29,7 +30,7 @@ NAMES = {
 }
 
 # ldns-keygen algorithm names (signer already supports RSASHA256 + -b 2048).
-# Classical trio matches main Cipherops: rsa-2048, ecdsa-p256, ed25519.
+# Classical trio matches main CipherOps: rsa-2048, ecdsa-p256, ed25519.
 # Plain SLH uses the config spelling; ecolab.sign.ldns_name remaps per stack (draft06 →
 # SLH_DSA_SHA2_128s). MTL / ML-DSA-MTL use Verisign MTL library scheme strings as-is.
 SCENARIO_ALGS: dict[str, dict[str, str]] = {
@@ -165,6 +166,30 @@ def other_running_labs(h: LabHandle) -> list[str]:
     return [path.parent.name] if path.parent.name else []
 
 
+def is_up(h: LabHandle) -> bool:
+    """True when containers of this lab are running."""
+    if not h.compose.exists():
+        return False
+    return bool(_run(compose_cmd(h, "ps", "-q", "--status", "running"), check=False, timeout=30).stdout.strip())
+
+
+def _servers_are_fresh(h: LabHandle) -> None:
+    """The servers have just read the signed zones (or were stopped), so nothing old is being answered."""
+    from live_lab import prepare_job
+    prepare_job.reloaded(h)
+
+
+def docker_problem() -> str:
+    """Why Docker does not answer, or ''."""
+    try:
+        cp = _run(["docker", "version", "--format", "{{.Server.Version}}"], check=False, timeout=10)
+    except subprocess.TimeoutExpired:
+        return "Docker did not answer within 10 seconds."
+    except OSError as e:
+        return str(e)
+    return "" if cp.returncode == 0 else (cp.stderr or cp.stdout).strip() or "Docker did not answer."
+
+
 def status(h: LabHandle) -> dict:
     out = {"prepared": h.prepared(), "compose": str(h.compose), "active": h.active_scenario(),
            "containers": {}, "images": {}, "image_rows": []}
@@ -172,6 +197,8 @@ def status(h: LabHandle) -> dict:
     rows = images.status(images.OFFLINE_STACK, "offline") + images.status(h.stack, "simulated")
     out["image_rows"] = [asdict(r) for r in rows]
     out["images"] = {r.ref: r.state == "ok" for r in rows if r.role in images.MODES["simulated"]}
+    if not any(r.present for r in rows) and (why := docker_problem()):  # the images look missing, but nobody could look
+        return {**out, "docker_problem": why, "other_running": []}
     if not h.compose.exists():
         out["other_running"] = other_running_labs(h)
         return out
@@ -441,6 +468,7 @@ def up(h: LabHandle) -> str:
     _run(compose_cmd(h, "down", "--remove-orphans"), check=False, timeout=120)
     reclaim = _reclaim_fixed_lab_names()
     cp = _run(compose_cmd(h, "up", "-d"), timeout=180)
+    _servers_are_fresh(h)
     note = ""
     policy = os.environ.get(RESTART_ENV, "")
     if policy in RESTART_POLICIES:
@@ -465,6 +493,8 @@ def down(h: LabHandle, *, force: bool = False) -> str:
                     "This zone size has not been signed yet.\n")
         raise RuntimeError(f"missing {h.compose}; run Prepare first")
     cp = _run(compose_cmd(h, "down"), timeout=120, check=False)
+    if cp.returncode == 0:
+        _servers_are_fresh(h)
     return cp.stdout + cp.stderr
 
 
@@ -497,7 +527,9 @@ def activate(h: LabHandle, scenario: str, udp: int = 1232) -> str:
             udp = 1232
     cmd = f"python3 -m ecolab activate {shlex.quote(h.config)} --scenario {shlex.quote(scenario)} --udp {int(udp)}"
     with _minimal.switch_algorithm():
-        return client_exec(h, cmd, timeout=180)
+        out = client_exec(h, cmd, timeout=180)
+    _servers_are_fresh(h)
+    return out
 
 
 def flush(h: LabHandle) -> str:
