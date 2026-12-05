@@ -41,7 +41,7 @@ marks a finished step. Explanations are hidden unless **Help text** (sidebar) is
 Old links still work: `?tile=lab`, `?tile=live` and `?tile=benchmark` open the matching simulated-lab step, and
 `?tile=offline&step=run` opens a step directly.
 
-## Rungo, the helper robot
+## Chitti, the helper robot
 
 The small robot at the bottom right answers questions about this project. It works without
 extra software. With [Ollama](https://ollama.com) and a model on the same computer, for example `ollama pull llama3.2`, it also

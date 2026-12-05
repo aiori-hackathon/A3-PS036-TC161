@@ -78,7 +78,7 @@
 @media (prefers-reduced-motion: reduce) { #co-robot *, #co-robot { animation:none !important; transition:none !important; } }
 @media print { #co-robot, #co-robot-say { display:none; } }
 </style>
-<button type="button" id="co-robot" style="display:none" aria-label="Ask Rungo, the helper robot" title="Ask Rungo">
+<button type="button" id="co-robot" style="display:none" aria-label="Ask Chitti, the helper robot" title="Ask Chitti">
 <svg viewBox="0 0 84 96" aria-hidden="true">
   <g class="all">
     <!-- legs and feet -->
@@ -223,7 +223,7 @@
     if (hide) return hush();
     if (!m) return;
     const ai = !!document.querySelector(".co-bot-ai");
-    if (ai !== bot.classList.contains("ai")) { bot.classList.toggle("ai", ai); bot.title = ai ? "Ask Rungo (AI on)" : "Ask Rungo"; }
+    if (ai !== bot.classList.contains("ai")) { bot.classList.toggle("ai", ai); bot.title = ai ? "Ask Chitti (AI on)" : "Ask Chitti"; }
     const now = (String(m.className).match(/is-(\w+)/) || [])[1] || "idle";
     if (now !== state) { if (now !== "idle") clearTrick(); state = now; ["thinking", "talking", "sleeping"].forEach(s => bot.classList.toggle("s-" + s, s === now)); }
     if (isOpen() || hasNote()) hush();

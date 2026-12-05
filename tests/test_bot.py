@@ -1,4 +1,4 @@
-"""Rungo, the helper robot: right facts for real questions, honest answers for trick ones, nothing added by the model, and
+"""Chitti, the helper robot: right facts for real questions, honest answers for trick ones, nothing added by the model, and
 the panel itself. A small fake server stands in for Ollama, so none of this needs a model."""
 
 import json
@@ -293,7 +293,7 @@ def _number(intent):
     return 1 + list(bot.INTENTS).index(intent)
 
 
-def test_a_casual_question_is_matched_by_the_model_and_rungo_says_how_it_took_it(ollama, monkeypatch):
+def test_a_casual_question_is_matched_by_the_model_and_chitti_says_how_it_took_it(ollama, monkeypatch):
     monkeypatch.setattr(bot, "busy", lambda: "")
     ollama.picks = [(_number("secure"), 0.9), (_number("production"), 0.08)]
     at = _app()
@@ -305,7 +305,7 @@ def test_a_casual_question_is_matched_by_the_model_and_rungo_says_how_it_took_it
     assert at.session_state["co_bot_log"][1]["a"] == bot.TOPICS["production"].text and len(ollama.asked) == 1
 
 
-def test_when_the_model_is_not_sure_rungo_asks_instead_of_guessing(ollama, monkeypatch):
+def test_when_the_model_is_not_sure_chitti_asks_instead_of_guessing(ollama, monkeypatch):
     monkeypatch.setattr(bot, "busy", lambda: "")
     ollama.picks = [(_number("slh_dsa"), 0.4), (_number("quantum"), 0.35), (_number("off_topic"), 0.1)]
     at = _app()

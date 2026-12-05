@@ -273,7 +273,7 @@ def _scenario_list(h: driver.LabHandle) -> list[str]:
 
 
 def lab_state(h: driver.LabHandle, stt: dict) -> lab_guide.State:
-    """What the Live lab is doing now, as the Overview and Rungo tell it."""
+    """What the Live lab is doing now, as the Overview and Chitti tell it."""
     return lab_guide.read(h, stt, images=images_ready(stt, "simulated"), ticked=[str(s) for s in (cfg("scenarios") or [])],
                           shape=_shape()[0], visitor=minimal.enabled())
 

@@ -1,4 +1,4 @@
-"""Rungo on the screen: the animated robot at the bottom right of every page and its small chat panel.
+"""Chitti on the screen: the animated robot at the bottom right of every page and its small chat panel.
 
 ``live_lab.bot`` decides what to say; this module only draws. Remove the call in ``app.main`` (or set ``CIPHEROPS_BOT=0``)
 and the dashboard is as it was."""
@@ -204,7 +204,7 @@ def _last_events() -> tuple[dict, dict, str]:
 
 
 def _trouble() -> tuple[str, str]:
-    """(what went wrong, its key) when Rungo should offer to look at it, or ('', '')."""
+    """(what went wrong, its key) when Chitti should offer to look at it, or ('', '')."""
     failure, lookup, key = _last_events()
     title = doctor.worth_a_look(failure, lookup)
     return (title, key) if title and st.session_state.get("co_bot_trouble_seen") != key else ("", "")

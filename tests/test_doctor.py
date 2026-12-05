@@ -1,4 +1,4 @@
-"""Rungo the doctor: the right problem for real messages and lab states, guesses marked as guesses, and an honest 'I don't know'."""
+"""Chitti the doctor: the right problem for real messages and lab states, guesses marked as guesses, and an honest 'I don't know'."""
 
 import sys
 from pathlib import Path
@@ -133,7 +133,7 @@ def test_reading_dig_output():
     assert (q["qname"], q["qtype"], q["rcode"], q["ad"], q["direct"]) == ("google.com.", "A", "NXDOMAIN", True, False)
 
 
-def test_what_rungo_offers_to_look_at():
+def test_what_chitti_offers_to_look_at():
     assert doctor.worth_a_look({"title": "Activate failed", "detail": "x"}, {}) == "Switching the algorithm failed"
     assert doctor.worth_a_look({"title": "Query failed", "detail": "QNAME must be a DNS name"}, {}) == "", "the message says it all"
     assert "SERVFAIL" in doctor.worth_a_look({}, _lookup("SERVFAIL"))

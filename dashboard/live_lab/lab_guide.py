@@ -1,6 +1,6 @@
 """What the Live lab is doing right now, in plain words.
 
-The Overview and Rungo both read it from here, so they always say the same. It is plain code over the lab's own files and
+The Overview and Chitti both read it from here, so they always say the same. It is plain code over the lab's own files and
 container list, never the AI model: which algorithms are really signed, which containers Start launches, which of them are up,
 and which single algorithm answers. It only reads. No Streamlit imports.
 """

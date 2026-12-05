@@ -1,4 +1,4 @@
-"""Rungo, the helper robot: finds facts in this project and lets a local Ollama model put them into words.
+"""Chitti, the helper robot: finds facts in this project and lets a local Ollama model put them into words.
 
 The model is small and runs on this computer, so it is never trusted with facts or numbers:
 
@@ -10,7 +10,7 @@ The model is small and runs on this computer, so it is never trusted with facts 
   explanation in brackets, a 'not' or a 'faster' the paragraph does not have, and the paragraph itself is shown instead.
 
 - When the code is not sure what was meant, ``understand`` lets the model pick one of the questions in ``INTENTS``. It answers
-  with a number, so it can only choose among answers we wrote. Rungo says how it understood the question, or asks.
+  with a number, so it can only choose among answers we wrote. Chitti says how it understood the question, or asks.
 - When something does not work, ``live_lab.doctor`` looks at the lab (``Answer.trouble``).
 
 The robot only reads. Nothing here can change the lab, start a job or delete a file. No Streamlit imports.
@@ -35,7 +35,7 @@ from live_lab import suite as suite_mod
 from cipherops import evolution
 
 ROOT = Path(__file__).resolve().parents[2]
-NAME = "Rungo"
+NAME = "Chitti"
 MAX_QUESTION = 700       # long enough to paste an error message
 LAB_NOW = "the lab, as it is now"
 
@@ -503,9 +503,9 @@ TOPICS: dict[str, Topic] = {
         "Lab traffic stays on this machine. The offline benchmark runs with no network at all, the simulated lab uses a "
         "private Docker network, and the zones use reserved names, not real domains.",
         _SCOPE_MD, ("simulated", "live", {})),
-    "rungo": Topic(
+    "chitti": Topic(
         ("who are you", "what are you", "your name", "are you ai", "are you a robot", "which model", "what model",
-         "how do you work", "what can you do", "help", "what can i ask", "ollama", "chatgpt", "llama", "rungo",
+         "how do you work", "what can you do", "help", "what can i ask", "ollama", "chatgpt", "llama", "chitti",
          "do you send data", "is this private", "my question go"),
         f"I'm {NAME}, the robot who climbs Merkle ladders. I look things up in this project's own results and documents, and "
         "a small AI model on this computer puts them into words. If something in the lab fails, ask me why and I'll take a look. Your questions stay here. I only read: I can't change the "
@@ -513,7 +513,7 @@ TOPICS: dict[str, Topic] = {
         "", (), fixed=True),
 }
 
-# What people ask, for the model to choose from: the question as Rungo repeats it, and the wider wording the model reads.
+# What people ask, for the model to choose from: the question as Chitti repeats it, and the wider wording the model reads.
 # The key is a topic above, or one of the four that depend on this computer: lab_now, switch, trouble and numbers.
 INTENTS: dict[str, tuple[str, str]] = {
     "run_lab": ("How do I use the lab?", "How do I start, run or use this? What do I click first? How do I send a lookup or see packets?"),
@@ -548,7 +548,7 @@ INTENTS: dict[str, tuple[str, str]] = {
     "safe_lab": ("Does the lab touch the real Internet?", "Does the lab touch the real Internet or my real domains?"),
     "open_source": ("Is it open source?", "Is it free and open source? What is the licence?"),
     "team": ("Who built this?", "Who are the people that built this?"),
-    "rungo": ("Who is Rungo?", "Who is this robot, and where do my questions go?"),
+    "chitti": ("Who is Chitti?", "Who is this robot, and where do my questions go?"),
     "off_topic": ("Something else", "Anything else: weather, sport, news, shopping, songs, general knowledge, sums."),
 }
 _PICK_TASK = ("A visitor of a DNSSEC lab dashboard asks something in casual words. Pick the question from the list that means the "
@@ -558,7 +558,7 @@ _PICK_SHOTS = tuple((q, 1 + list(INTENTS).index(k)) for q, k in (
     ("who is the best footballer", "off_topic"), ("show me the gains", "numbers"), ("what are those merkle things", "mtl"),
     ("tell me a story", "off_topic"), ("let me test a different signature", "switch"), ("can our bank use it", "production"),
     ("3*7", "off_topic")))
-SURE = 0.6       # below this, Rungo asks which one was meant instead of answering
+SURE = 0.6       # below this, Chitti asks which one was meant instead of answering
 
 
 def understand(model: str, question: str) -> list[tuple[str, float]]:
@@ -614,11 +614,11 @@ def settle(answer: Answer, guesses: list[tuple[str, float]],
 
 
 SMALL_TALK = (
-    (r"(hi+|hey+|hello+|yo|namaste|good (morning|afternoon|evening))( there| rungo| robot| bot)?",
+    (r"(hi+|hey+|hello+|yo|namaste|good (morning|afternoon|evening))( there| chitti| robot| bot)?",
      f"Beep boop, hello! I'm {NAME}. Ask me what MTL saves, why signatures got so big, or what is on this page."),
-    (r"(thanks?|thank you|thx|great|nice|cool|awesome|ok(ay)?|good( job)?|wow)( so much| a lot| rungo| robot)?",
+    (r"(thanks?|thank you|thx|great|nice|cool|awesome|ok(ay)?|good( job)?|wow)( so much| a lot| chitti| robot)?",
      "My antenna is blushing. Ask me another one!"),
-    (r"(bye+|goodbye|see you|good night)( rungo| robot)?", "Bye! I'll be down here in the corner, polishing my bolts."),
+    (r"(bye+|goodbye|see you|good night)( chitti| robot)?", "Bye! I'll be down here in the corner, polishing my bolts."),
     (r"(tell me a joke|joke|make me laugh|say something funny)",
      "Why did the DNS answer take the ladder? Its signature was too fat for the packet."),
 )
@@ -1056,7 +1056,7 @@ def search_docs(question: str, idx: Index) -> Answer | None:
 # ─────────────────────────── one question, one answer ───────────────────────────
 
 _COMMAND = re.compile(
-    r"^(?:(?:please|now|just|ok|hey|rungo|go ahead and|can you|could you|will you|would you|i want you to|you should) )*"
+    r"^(?:(?:please|now|just|ok|hey|chitti|go ahead and|can you|could you|will you|would you|i want you to|you should) )*"
     r"(delete|remove|erase|wipe|clear|reset|drop|kill|stop|start|restart|run|launch|build|pull|sign|flush|install|cancel|"
     r"switch|change|set|execute|shut ?down|rm|sudo|docker|push|commit)\b")
 _COMMAND_PAGE = {"delete": "reset", "remove": "reset", "erase": "reset", "wipe": "reset", "clear": "reset", "reset": "reset",

@@ -1,9 +1,9 @@
-"""Rungo the doctor: what went wrong in the lab, why, and what to do about it.
+"""Chitti the doctor: what went wrong in the lab, why, and what to do about it.
 
 ``diagnose`` is plain code. It compares the evidence (the error message, which containers are up, the last lookup, the
 resolver's log, the lab version) with the problems in ``PROBLEMS``, which are written by hand. The local model is asked only when
 the code recognises nothing, and then it can only point at one of the same problems (``guess``); that answer is marked as a guess.
-When nobody knows, Rungo says so and shows the message.
+When nobody knows, Chitti says so and shows the message.
 
 It only reads. Nothing here can start, stop or delete anything. No Streamlit imports.
 """
@@ -22,7 +22,7 @@ SETUP, RESET = ("setup", None, {}), ("reset", None, {})
 
 @dataclass(frozen=True)
 class Evidence:
-    """What Rungo looked at. Everything is optional: a missing piece only means that fewer problems can be recognised."""
+    """What Chitti looked at. Everything is optional: a missing piece only means that fewer problems can be recognised."""
     error: str = ""                    # the message of the action that failed last, word for word
     failed: str = ""                   # that action, such as "Start failed"
     asked: str = ""                    # what the visitor typed, which may be a pasted error
@@ -484,7 +484,7 @@ def lookup_of(query: dict | None, dig: dict | None, active: str, resolver: str) 
 
 
 def worth_a_look(failure: dict, lookup: dict) -> str:
-    """What Rungo offers to look at without being asked, or ''. Messages that already say what to do are left alone."""
+    """What Chitti offers to look at without being asked, or ''. Messages that already say what to do are left alone."""
     if failure and recognise(str(failure.get("detail") or "")) not in ("busy", "typed", "visitor"):
         title = str(failure.get("title") or "Something failed")
         return {"Activate failed": "Switching the algorithm failed", "Flush failed": "Emptying the cache failed"}.get(
