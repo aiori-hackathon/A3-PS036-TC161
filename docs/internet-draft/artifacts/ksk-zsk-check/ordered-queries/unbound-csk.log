@@ -1,0 +1,1134 @@
+[1796286975] unbound[7:0] notice: init module 0: validator
+[1796286975] unbound[7:0] notice: init module 1: iterator
+[1796286975] unbound[7:0] info: start of service (unbound 1.21.0).
+[1796286983] unbound[8:0] warning: did not exit gracefully last time (7)
+[1796286983] unbound[8:0] notice: init module 0: validator
+[1796286983] unbound[8:0] notice: init module 1: iterator
+[1796286983] unbound[8:0] info: start of service (unbound 1.21.0).
+[1796286983] unbound[8:0] info: control cmd:  status
+[1796286983] unbound[8:0] info: control cmd:  status
+[1796286983] unbound[8:0] info: control cmd:  stop
+[1796286983] unbound[8:0] info: service stopped (unbound 1.21.0).
+[1796286983] unbound[8:0] info: server stats for thread 0: 0 queries, 0 answers from cache, 0 recursions, 0 prefetch, 0 rejected by ip ratelimiting
+[1796286983] unbound[8:0] info: server stats for thread 0: requestlist max 0 avg 0 exceeded 0 jostled 0
+[1796286983] unbound[8:0] info: mesh has 0 recursion states (0 with reply, 0 detached), 0 waiting replies, 0 recursion replies sent, 0 replies dropped, 0 states jostled out
+[1796286984] unbound[42:0] notice: init module 0: validator
+[1796286984] unbound[42:0] notice: init module 1: iterator
+[1796286984] unbound[42:0] info: start of service (unbound 1.21.0).
+[1796286984] unbound[42:0] info: control cmd:  status
+[1796286984] unbound[42:0] info: control cmd:  stats
+[1796286984] unbound[42:0] info: resolving . DNSKEY IN
+[1796286984] unbound[42:0] info: priming . IN NS
+[1796286984] unbound[42:0] info: response for . NS IN
+[1796286984] unbound[42:0] info: reply from <.> 10.57.0.2#53
+[1796286984] unbound[42:0] info: query response was ANSWER
+[1796286984] unbound[42:0] info: priming successful for . NS IN
+[1796286984] unbound[42:0] info: response for . DNSKEY IN
+[1796286984] unbound[42:0] info: reply from <.> 10.57.0.2#53
+[1796286984] unbound[42:0] info: query response was ANSWER
+[1796286984] unbound[42:0] info: prime trust anchor
+[1796286984] unbound[42:0] info: generate keytag query _ta-4ec7. NULL IN
+[1796286984] unbound[42:0] info: resolving . DNSKEY IN
+[1796286984] unbound[42:0] info: validate keys with anchor(DS): sec_status_secure
+[1796286984] unbound[42:0] info: Successfully primed trust anchor . DNSKEY IN
+[1796286984] unbound[42:0] info: resolving _ta-4ec7. NULL IN
+[1796286984] unbound[42:0] info: validate(positive): sec_status_secure
+[1796286984] unbound[42:0] info: validation success . DNSKEY IN
+[1796286984] unbound[42:0] info: response for _ta-4ec7. NULL IN
+[1796286984] unbound[42:0] info: reply from <.> 10.57.0.2#53
+[1796286984] unbound[42:0] info: query response was NXDOMAIN ANSWER
+[1796286984] unbound[42:0] info: resolving test. DNSKEY IN
+[1796286984] unbound[42:0] info: response for test. DNSKEY IN
+[1796286984] unbound[42:0] info: reply from <.> 10.57.0.2#53
+[1796286984] unbound[42:0] info: query response was REFERRAL
+[1796286984] unbound[42:0] info: response for test. DNSKEY IN
+[1796286984] unbound[42:0] info: reply from <test.> 10.57.0.11#53
+[1796286984] unbound[42:0] info: query response was ANSWER
+[1796286984] unbound[42:0] info: validated DS test. DS IN
+[1796286984] unbound[42:0] info: resolving test. DNSKEY IN
+[1796286984] unbound[42:0] info: validated DNSKEY test. DNSKEY IN
+[1796286984] unbound[42:0] info: validate(positive): sec_status_secure
+[1796286984] unbound[42:0] info: validation success test. DNSKEY IN
+[1796286984] unbound[42:0] info: resolving host000000.zone00.test. A IN
+[1796286984] unbound[42:0] info: response for host000000.zone00.test. A IN
+[1796286984] unbound[42:0] info: reply from <test.> 10.57.0.11#53
+[1796286984] unbound[42:0] info: query response was REFERRAL
+[1796286984] unbound[42:0] info: response for host000000.zone00.test. A IN
+[1796286984] unbound[42:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286984] unbound[42:0] info: query response was ANSWER
+[1796286984] unbound[42:0] info: validated DS zone00.test. DS IN
+[1796286984] unbound[42:0] info: resolving zone00.test. DNSKEY IN
+[1796286984] unbound[42:0] info: response for zone00.test. DNSKEY IN
+[1796286984] unbound[42:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286984] unbound[42:0] info: query response was ANSWER
+[1796286984] unbound[42:0] info: validated DNSKEY zone00.test. DNSKEY IN
+[1796286984] unbound[42:0] info: validate(positive): sec_status_secure
+[1796286984] unbound[42:0] info: validation success host000000.zone00.test. A IN
+[1796286984] unbound[42:0] info: resolving nx4e50797e7b57.zone00.test. A IN
+[1796286984] unbound[42:0] info: response for nx4e50797e7b57.zone00.test. A IN
+[1796286984] unbound[42:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286984] unbound[42:0] info: query response was NXDOMAIN ANSWER
+[1796286984] unbound[42:0] info: validate(nxdomain): sec_status_secure
+[1796286984] unbound[42:0] info: validation success nx4e50797e7b57.zone00.test. A IN
+[1796286984] unbound[42:0] info: resolving host000000.zone01.test. A IN
+[1796286984] unbound[42:0] info: response for host000000.zone01.test. A IN
+[1796286984] unbound[42:0] info: reply from <test.> 10.57.0.11#53
+[1796286984] unbound[42:0] info: query response was REFERRAL
+[1796286984] unbound[42:0] info: response for host000000.zone01.test. A IN
+[1796286984] unbound[42:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286984] unbound[42:0] info: query response was ANSWER
+[1796286984] unbound[42:0] info: validated DS zone01.test. DS IN
+[1796286984] unbound[42:0] info: resolving zone01.test. DNSKEY IN
+[1796286984] unbound[42:0] info: response for zone01.test. DNSKEY IN
+[1796286984] unbound[42:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286984] unbound[42:0] info: query response was ANSWER
+[1796286984] unbound[42:0] info: validated DNSKEY zone01.test. DNSKEY IN
+[1796286984] unbound[42:0] info: validate(positive): sec_status_secure
+[1796286984] unbound[42:0] info: validation success host000000.zone01.test. A IN
+[1796286984] unbound[42:0] info: resolving nx4e50797e7b57.zone01.test. A IN
+[1796286984] unbound[42:0] info: response for nx4e50797e7b57.zone01.test. A IN
+[1796286984] unbound[42:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286984] unbound[42:0] info: query response was NXDOMAIN ANSWER
+[1796286984] unbound[42:0] info: validate(nxdomain): sec_status_secure
+[1796286984] unbound[42:0] info: validation success nx4e50797e7b57.zone01.test. A IN
+[1796286984] unbound[42:0] info: control cmd:  stats
+[1796286986] unbound[42:0] info: service stopped (unbound 1.21.0).
+[1796286986] unbound[42:0] info: server stats for thread 0: 0 queries, 0 answers from cache, 0 recursions, 0 prefetch, 0 rejected by ip ratelimiting
+[1796286986] unbound[42:0] info: server stats for thread 0: requestlist max 0 avg 0 exceeded 0 jostled 0
+[1796286986] unbound[42:0] info: mesh has 0 recursion states (0 with reply, 0 detached), 0 waiting replies, 0 recursion replies sent, 0 replies dropped, 0 states jostled out
+[1796286986] unbound[7:0] notice: init module 0: validator
+[1796286986] unbound[7:0] notice: init module 1: iterator
+[1796286986] unbound[7:0] info: start of service (unbound 1.21.0).
+[1796286986] unbound[7:0] info: control cmd:  status
+[1796286986] unbound[7:0] info: control cmd:  status
+[1796286986] unbound[7:0] info: control cmd:  stop
+[1796286986] unbound[7:0] info: service stopped (unbound 1.21.0).
+[1796286986] unbound[7:0] info: server stats for thread 0: 0 queries, 0 answers from cache, 0 recursions, 0 prefetch, 0 rejected by ip ratelimiting
+[1796286986] unbound[7:0] info: server stats for thread 0: requestlist max 0 avg 0 exceeded 0 jostled 0
+[1796286986] unbound[7:0] info: mesh has 0 recursion states (0 with reply, 0 detached), 0 waiting replies, 0 recursion replies sent, 0 replies dropped, 0 states jostled out
+[1796286987] unbound[40:0] notice: init module 0: validator
+[1796286987] unbound[40:0] notice: init module 1: iterator
+[1796286987] unbound[40:0] info: start of service (unbound 1.21.0).
+[1796286987] unbound[40:0] info: control cmd:  status
+[1796286987] unbound[40:0] info: control cmd:  stats
+[1796286987] unbound[40:0] info: resolving . DNSKEY IN
+[1796286987] unbound[40:0] info: priming . IN NS
+[1796286987] unbound[40:0] info: response for . NS IN
+[1796286987] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796286987] unbound[40:0] info: query response was ANSWER
+[1796286987] unbound[40:0] info: priming successful for . NS IN
+[1796286987] unbound[40:0] info: response for . DNSKEY IN
+[1796286987] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796286987] unbound[40:0] info: query response was ANSWER
+[1796286987] unbound[40:0] info: prime trust anchor
+[1796286987] unbound[40:0] info: generate keytag query _ta-1b33. NULL IN
+[1796286987] unbound[40:0] info: resolving . DNSKEY IN
+[1796286987] unbound[40:0] info: validate keys with anchor(DS): sec_status_secure
+[1796286987] unbound[40:0] info: Successfully primed trust anchor . DNSKEY IN
+[1796286987] unbound[40:0] info: resolving _ta-1b33. NULL IN
+[1796286987] unbound[40:0] info: validate(positive): sec_status_secure
+[1796286987] unbound[40:0] info: validation success . DNSKEY IN
+[1796286987] unbound[40:0] info: response for _ta-1b33. NULL IN
+[1796286987] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796286987] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796286987] unbound[40:0] info: resolving test. DNSKEY IN
+[1796286987] unbound[40:0] info: response for test. DNSKEY IN
+[1796286987] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796286987] unbound[40:0] info: query response was REFERRAL
+[1796286987] unbound[40:0] info: response for test. DNSKEY IN
+[1796286987] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796286987] unbound[40:0] info: query response was ANSWER
+[1796286987] unbound[40:0] info: validated DS test. DS IN
+[1796286987] unbound[40:0] info: resolving test. DNSKEY IN
+[1796286987] unbound[40:0] info: validated DNSKEY test. DNSKEY IN
+[1796286987] unbound[40:0] info: validate(positive): sec_status_secure
+[1796286987] unbound[40:0] info: validation success test. DNSKEY IN
+[1796286987] unbound[40:0] info: resolving host000000.zone00.test. A IN
+[1796286987] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796286987] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796286987] unbound[40:0] info: query response was REFERRAL
+[1796286987] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796286987] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286987] unbound[40:0] info: query response was ANSWER
+[1796286987] unbound[40:0] info: validated DS zone00.test. DS IN
+[1796286987] unbound[40:0] info: resolving zone00.test. DNSKEY IN
+[1796286987] unbound[40:0] info: response for zone00.test. DNSKEY IN
+[1796286987] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286987] unbound[40:0] info: query response was ANSWER
+[1796286987] unbound[40:0] info: validated DNSKEY zone00.test. DNSKEY IN
+[1796286987] unbound[40:0] info: validate(positive): sec_status_secure
+[1796286987] unbound[40:0] info: validation success host000000.zone00.test. A IN
+[1796286987] unbound[40:0] info: resolving nx4e50797e7b57.zone00.test. A IN
+[1796286987] unbound[40:0] info: response for nx4e50797e7b57.zone00.test. A IN
+[1796286987] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286987] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796286987] unbound[40:0] info: validate(nxdomain): sec_status_secure
+[1796286987] unbound[40:0] info: validation success nx4e50797e7b57.zone00.test. A IN
+[1796286987] unbound[40:0] info: resolving host000000.zone01.test. A IN
+[1796286987] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796286987] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796286987] unbound[40:0] info: query response was REFERRAL
+[1796286987] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796286987] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286987] unbound[40:0] info: query response was ANSWER
+[1796286987] unbound[40:0] info: validated DS zone01.test. DS IN
+[1796286987] unbound[40:0] info: resolving zone01.test. DNSKEY IN
+[1796286987] unbound[40:0] info: response for zone01.test. DNSKEY IN
+[1796286987] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286987] unbound[40:0] info: query response was ANSWER
+[1796286987] unbound[40:0] info: validated DNSKEY zone01.test. DNSKEY IN
+[1796286987] unbound[40:0] info: validate(positive): sec_status_secure
+[1796286987] unbound[40:0] info: validation success host000000.zone01.test. A IN
+[1796286987] unbound[40:0] info: resolving nx4e50797e7b57.zone01.test. A IN
+[1796286987] unbound[40:0] info: response for nx4e50797e7b57.zone01.test. A IN
+[1796286987] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286987] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796286987] unbound[40:0] info: validate(nxdomain): sec_status_secure
+[1796286987] unbound[40:0] info: validation success nx4e50797e7b57.zone01.test. A IN
+[1796286987] unbound[40:0] info: control cmd:  stats
+[1796286989] unbound[7:0] warning: did not exit gracefully last time (40)
+[1796286989] unbound[7:0] notice: init module 0: validator
+[1796286989] unbound[7:0] notice: init module 1: iterator
+[1796286989] unbound[7:0] info: start of service (unbound 1.21.0).
+[1796286989] unbound[7:0] info: control cmd:  status
+[1796286990] unbound[7:0] info: control cmd:  status
+[1796286990] unbound[7:0] info: control cmd:  stop
+[1796286990] unbound[7:0] info: service stopped (unbound 1.21.0).
+[1796286990] unbound[7:0] info: server stats for thread 0: 0 queries, 0 answers from cache, 0 recursions, 0 prefetch, 0 rejected by ip ratelimiting
+[1796286990] unbound[7:0] info: server stats for thread 0: requestlist max 0 avg 0 exceeded 0 jostled 0
+[1796286990] unbound[7:0] info: mesh has 0 recursion states (0 with reply, 0 detached), 0 waiting replies, 0 recursion replies sent, 0 replies dropped, 0 states jostled out
+[1796286990] unbound[40:0] notice: init module 0: validator
+[1796286990] unbound[40:0] notice: init module 1: iterator
+[1796286990] unbound[40:0] info: start of service (unbound 1.21.0).
+[1796286990] unbound[40:0] info: control cmd:  status
+[1796286990] unbound[40:0] info: control cmd:  stats
+[1796286990] unbound[40:0] info: resolving . DNSKEY IN
+[1796286990] unbound[40:0] info: priming . IN NS
+[1796286990] unbound[40:0] info: response for . NS IN
+[1796286990] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: priming successful for . NS IN
+[1796286990] unbound[40:0] info: response for . DNSKEY IN
+[1796286990] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: prime trust anchor
+[1796286990] unbound[40:0] info: generate keytag query _ta-5061. NULL IN
+[1796286990] unbound[40:0] info: resolving . DNSKEY IN
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[31m    ERROR (mtllib.c:mtllib_verify_with_ctx_str:1040): There is no valid ladder to use for validating this signature.  Please fetch a valid ladder.[0m
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification FAILED, insufficient information to validate.
+[1796286990] unbound[40:0] info: validate keys with anchor(DS): sec_status_extend
+[1796286990] unbound[40:0] info: failed to prime trust anchor -- DNSKEY requires updated MTL ladder to complete validation . DNSKEY IN
+[1796286990] unbound[40:0] info: resolving . DNSKEY IN
+[1796286990] unbound[40:0] info: prime trust anchor
+[1796286990] unbound[40:0] info: generate keytag query _ta-5061. NULL IN
+[1796286990] unbound[40:0] info: resolving _ta-5061. NULL IN
+[1796286990] unbound[40:0] info: resolving . DNSKEY IN
+[1796286990] unbound[40:0] info: response for _ta-5061. NULL IN
+[1796286990] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796286990] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796286990] unbound[40:0] info: response for . DNSKEY IN
+[1796286990] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: validate keys with anchor(DS): sec_status_secure
+[1796286990] unbound[40:0] info: Successfully primed trust anchor . DNSKEY IN
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: validate(positive): sec_status_secure
+[1796286990] unbound[40:0] info: validation success . DNSKEY IN
+[1796286990] unbound[40:0] info: response for . DNSKEY IN
+[1796286990] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: resolving test. DNSKEY IN
+[1796286990] unbound[40:0] info: response for test. DNSKEY IN
+[1796286990] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796286990] unbound[40:0] info: query response was REFERRAL
+[1796286990] unbound[40:0] info: response for test. DNSKEY IN
+[1796286990] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: validated DS test. DS IN
+[1796286990] unbound[40:0] info: resolving test. DNSKEY IN
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[31m    ERROR (mtllib.c:mtllib_verify_with_ctx_str:1040): There is no valid ladder to use for validating this signature.  Please fetch a valid ladder.[0m
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification FAILED, insufficient information to validate.
+[1796286990] unbound[40:0] info: resolving test. DNSKEY IN
+[1796286990] unbound[40:0] info: resolving test. DNSKEY IN
+[1796286990] unbound[40:0] info: response for test. DNSKEY IN
+[1796286990] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: response for test. DNSKEY IN
+[1796286990] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: validated DNSKEY test. DNSKEY IN
+[1796286990] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: validate(positive): sec_status_secure
+[1796286990] unbound[40:0] info: validation success test. DNSKEY IN
+[1796286990] unbound[40:0] info: resolving host000000.zone00.test. A IN
+[1796286990] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796286990] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796286990] unbound[40:0] info: query response was REFERRAL
+[1796286990] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796286990] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: validated DS zone00.test. DS IN
+[1796286990] unbound[40:0] info: resolving zone00.test. DNSKEY IN
+[1796286990] unbound[40:0] info: response for zone00.test. DNSKEY IN
+[1796286990] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[31m    ERROR (mtllib.c:mtllib_verify_with_ctx_str:1040): There is no valid ladder to use for validating this signature.  Please fetch a valid ladder.[0m
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification FAILED, insufficient information to validate.
+[1796286990] unbound[40:0] info: resolving zone00.test. DNSKEY IN
+[1796286990] unbound[40:0] info: resolving zone00.test. DNSKEY IN
+[1796286990] unbound[40:0] info: response for zone00.test. DNSKEY IN
+[1796286990] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: response for zone00.test. DNSKEY IN
+[1796286990] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: validated DNSKEY zone00.test. DNSKEY IN
+[1796286990] unbound[40:0] info: Validate: message contains bad rrsets
+[1796286990] unbound[40:0] info: resolving host000000.zone00.test. A IN
+[1796286990] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796286990] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: validate(positive): sec_status_secure
+[1796286990] unbound[40:0] info: validation success host000000.zone00.test. A IN
+[1796286990] unbound[40:0] info: resolving nx4e50797e7b57.zone00.test. A IN
+[1796286990] unbound[40:0] info: response for nx4e50797e7b57.zone00.test. A IN
+[1796286990] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286990] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: validate(nxdomain): sec_status_secure
+[1796286990] unbound[40:0] info: validation success nx4e50797e7b57.zone00.test. A IN
+[1796286990] unbound[40:0] info: resolving host000000.zone01.test. A IN
+[1796286990] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796286990] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796286990] unbound[40:0] info: query response was REFERRAL
+[1796286990] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796286990] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: validated DS zone01.test. DS IN
+[1796286990] unbound[40:0] info: resolving zone01.test. DNSKEY IN
+[1796286990] unbound[40:0] info: response for zone01.test. DNSKEY IN
+[1796286990] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[31m    ERROR (mtllib.c:mtllib_verify_with_ctx_str:1040): There is no valid ladder to use for validating this signature.  Please fetch a valid ladder.[0m
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification FAILED, insufficient information to validate.
+[1796286990] unbound[40:0] info: resolving zone01.test. DNSKEY IN
+[1796286990] unbound[40:0] info: resolving zone01.test. DNSKEY IN
+[1796286990] unbound[40:0] info: response for zone01.test. DNSKEY IN
+[1796286990] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: response for zone01.test. DNSKEY IN
+[1796286990] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: validated DNSKEY zone01.test. DNSKEY IN
+[1796286990] unbound[40:0] info: Validate: message contains bad rrsets
+[1796286990] unbound[40:0] info: resolving host000000.zone01.test. A IN
+[1796286990] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796286990] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286990] unbound[40:0] info: query response was ANSWER
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: validate(positive): sec_status_secure
+[1796286990] unbound[40:0] info: validation success host000000.zone01.test. A IN
+[1796286990] unbound[40:0] info: resolving nx4e50797e7b57.zone01.test. A IN
+[1796286990] unbound[40:0] info: response for nx4e50797e7b57.zone01.test. A IN
+[1796286990] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286990] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796286990] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796286990] unbound[40:0] info: validate(nxdomain): sec_status_secure
+[1796286990] unbound[40:0] info: validation success nx4e50797e7b57.zone01.test. A IN
+[1796286990] unbound[40:0] info: control cmd:  stats
+[1796286994] unbound[7:0] warning: did not exit gracefully last time (40)
+[1796286994] unbound[7:0] notice: init module 0: validator
+[1796286994] unbound[7:0] notice: init module 1: iterator
+[1796286994] unbound[7:0] info: start of service (unbound 1.21.0).
+[1796286994] unbound[7:0] info: control cmd:  status
+[1796286994] unbound[7:0] info: control cmd:  status
+[1796286994] unbound[7:0] info: control cmd:  stop
+[1796286994] unbound[7:0] info: service stopped (unbound 1.21.0).
+[1796286994] unbound[7:0] info: server stats for thread 0: 0 queries, 0 answers from cache, 0 recursions, 0 prefetch, 0 rejected by ip ratelimiting
+[1796286994] unbound[7:0] info: server stats for thread 0: requestlist max 0 avg 0 exceeded 0 jostled 0
+[1796286994] unbound[7:0] info: mesh has 0 recursion states (0 with reply, 0 detached), 0 waiting replies, 0 recursion replies sent, 0 replies dropped, 0 states jostled out
+[1796286995] unbound[39:0] notice: init module 0: validator
+[1796286995] unbound[39:0] notice: init module 1: iterator
+[1796286995] unbound[39:0] info: start of service (unbound 1.21.0).
+[1796286995] unbound[39:0] info: control cmd:  status
+[1796286995] unbound[39:0] info: control cmd:  stats
+[1796286995] unbound[39:0] info: resolving . DNSKEY IN
+[1796286995] unbound[39:0] info: priming . IN NS
+[1796286995] unbound[39:0] info: response for . NS IN
+[1796286995] unbound[39:0] info: reply from <.> 10.57.0.2#53
+[1796286995] unbound[39:0] info: query response was ANSWER
+[1796286995] unbound[39:0] info: priming successful for . NS IN
+[1796286995] unbound[39:0] info: response for . DNSKEY IN
+[1796286995] unbound[39:0] info: reply from <.> 10.57.0.2#53
+[1796286995] unbound[39:0] info: query response was ANSWER
+[1796286995] unbound[39:0] info: prime trust anchor
+[1796286995] unbound[39:0] info: generate keytag query _ta-4ec7. NULL IN
+[1796286995] unbound[39:0] info: resolving . DNSKEY IN
+[1796286995] unbound[39:0] info: validate keys with anchor(DS): sec_status_secure
+[1796286995] unbound[39:0] info: Successfully primed trust anchor . DNSKEY IN
+[1796286995] unbound[39:0] info: resolving _ta-4ec7. NULL IN
+[1796286995] unbound[39:0] info: validate(positive): sec_status_secure
+[1796286995] unbound[39:0] info: validation success . DNSKEY IN
+[1796286995] unbound[39:0] info: response for _ta-4ec7. NULL IN
+[1796286995] unbound[39:0] info: reply from <.> 10.57.0.2#53
+[1796286995] unbound[39:0] info: query response was NXDOMAIN ANSWER
+[1796286995] unbound[39:0] info: resolving test. DNSKEY IN
+[1796286995] unbound[39:0] info: response for test. DNSKEY IN
+[1796286995] unbound[39:0] info: reply from <.> 10.57.0.2#53
+[1796286995] unbound[39:0] info: query response was REFERRAL
+[1796286995] unbound[39:0] info: response for test. DNSKEY IN
+[1796286995] unbound[39:0] info: reply from <test.> 10.57.0.11#53
+[1796286995] unbound[39:0] info: query response was ANSWER
+[1796286995] unbound[39:0] info: validated DS test. DS IN
+[1796286995] unbound[39:0] info: resolving test. DNSKEY IN
+[1796286995] unbound[39:0] info: validated DNSKEY test. DNSKEY IN
+[1796286995] unbound[39:0] info: validate(positive): sec_status_secure
+[1796286995] unbound[39:0] info: validation success test. DNSKEY IN
+[1796286995] unbound[39:0] info: resolving host000000.zone00.test. A IN
+[1796286995] unbound[39:0] info: response for host000000.zone00.test. A IN
+[1796286995] unbound[39:0] info: reply from <test.> 10.57.0.11#53
+[1796286995] unbound[39:0] info: query response was REFERRAL
+[1796286995] unbound[39:0] info: response for host000000.zone00.test. A IN
+[1796286995] unbound[39:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286995] unbound[39:0] info: query response was ANSWER
+[1796286995] unbound[39:0] info: validated DS zone00.test. DS IN
+[1796286995] unbound[39:0] info: resolving zone00.test. DNSKEY IN
+[1796286995] unbound[39:0] info: response for zone00.test. DNSKEY IN
+[1796286995] unbound[39:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286995] unbound[39:0] info: query response was ANSWER
+[1796286995] unbound[39:0] info: validated DNSKEY zone00.test. DNSKEY IN
+[1796286995] unbound[39:0] info: validate(positive): sec_status_secure
+[1796286995] unbound[39:0] info: validation success host000000.zone00.test. A IN
+[1796286995] unbound[39:0] info: resolving nx4e50797e7b57.zone00.test. A IN
+[1796286995] unbound[39:0] info: response for nx4e50797e7b57.zone00.test. A IN
+[1796286995] unbound[39:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286995] unbound[39:0] info: query response was NXDOMAIN ANSWER
+[1796286995] unbound[39:0] info: validate(nxdomain): sec_status_secure
+[1796286995] unbound[39:0] info: validation success nx4e50797e7b57.zone00.test. A IN
+[1796286995] unbound[39:0] info: resolving host000000.zone01.test. A IN
+[1796286995] unbound[39:0] info: response for host000000.zone01.test. A IN
+[1796286995] unbound[39:0] info: reply from <test.> 10.57.0.11#53
+[1796286995] unbound[39:0] info: query response was REFERRAL
+[1796286995] unbound[39:0] info: response for host000000.zone01.test. A IN
+[1796286995] unbound[39:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286995] unbound[39:0] info: query response was ANSWER
+[1796286995] unbound[39:0] info: validated DS zone01.test. DS IN
+[1796286995] unbound[39:0] info: resolving zone01.test. DNSKEY IN
+[1796286995] unbound[39:0] info: response for zone01.test. DNSKEY IN
+[1796286995] unbound[39:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286995] unbound[39:0] info: query response was ANSWER
+[1796286995] unbound[39:0] info: validated DNSKEY zone01.test. DNSKEY IN
+[1796286995] unbound[39:0] info: validate(positive): sec_status_secure
+[1796286995] unbound[39:0] info: validation success host000000.zone01.test. A IN
+[1796286995] unbound[39:0] info: resolving nx4e50797e7b57.zone01.test. A IN
+[1796286995] unbound[39:0] info: response for nx4e50797e7b57.zone01.test. A IN
+[1796286995] unbound[39:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286995] unbound[39:0] info: query response was NXDOMAIN ANSWER
+[1796286995] unbound[39:0] info: validate(nxdomain): sec_status_secure
+[1796286995] unbound[39:0] info: validation success nx4e50797e7b57.zone01.test. A IN
+[1796286995] unbound[39:0] info: control cmd:  stats
+[1796286997] unbound[7:0] warning: did not exit gracefully last time (39)
+[1796286997] unbound[7:0] notice: init module 0: validator
+[1796286997] unbound[7:0] notice: init module 1: iterator
+[1796286997] unbound[7:0] info: start of service (unbound 1.21.0).
+[1796286997] unbound[7:0] info: control cmd:  status
+[1796286998] unbound[7:0] info: control cmd:  status
+[1796286998] unbound[7:0] info: control cmd:  stop
+[1796286998] unbound[7:0] info: service stopped (unbound 1.21.0).
+[1796286998] unbound[7:0] info: server stats for thread 0: 0 queries, 0 answers from cache, 0 recursions, 0 prefetch, 0 rejected by ip ratelimiting
+[1796286998] unbound[7:0] info: server stats for thread 0: requestlist max 0 avg 0 exceeded 0 jostled 0
+[1796286998] unbound[7:0] info: mesh has 0 recursion states (0 with reply, 0 detached), 0 waiting replies, 0 recursion replies sent, 0 replies dropped, 0 states jostled out
+[1796286998] unbound[40:0] notice: init module 0: validator
+[1796286998] unbound[40:0] notice: init module 1: iterator
+[1796286998] unbound[40:0] info: start of service (unbound 1.21.0).
+[1796286998] unbound[40:0] info: control cmd:  status
+[1796286999] unbound[40:0] info: control cmd:  stats
+[1796286999] unbound[40:0] info: resolving . DNSKEY IN
+[1796286999] unbound[40:0] info: priming . IN NS
+[1796286999] unbound[40:0] info: response for . NS IN
+[1796286999] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796286999] unbound[40:0] info: query response was ANSWER
+[1796286999] unbound[40:0] info: priming successful for . NS IN
+[1796286999] unbound[40:0] info: response for . DNSKEY IN
+[1796286999] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796286999] unbound[40:0] info: query response was ANSWER
+[1796286999] unbound[40:0] info: prime trust anchor
+[1796286999] unbound[40:0] info: generate keytag query _ta-1b33. NULL IN
+[1796286999] unbound[40:0] info: resolving . DNSKEY IN
+[1796286999] unbound[40:0] info: validate keys with anchor(DS): sec_status_secure
+[1796286999] unbound[40:0] info: Successfully primed trust anchor . DNSKEY IN
+[1796286999] unbound[40:0] info: resolving _ta-1b33. NULL IN
+[1796286999] unbound[40:0] info: validate(positive): sec_status_secure
+[1796286999] unbound[40:0] info: validation success . DNSKEY IN
+[1796286999] unbound[40:0] info: response for _ta-1b33. NULL IN
+[1796286999] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796286999] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796286999] unbound[40:0] info: resolving test. DNSKEY IN
+[1796286999] unbound[40:0] info: response for test. DNSKEY IN
+[1796286999] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796286999] unbound[40:0] info: query response was REFERRAL
+[1796286999] unbound[40:0] info: response for test. DNSKEY IN
+[1796286999] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796286999] unbound[40:0] info: query response was ANSWER
+[1796286999] unbound[40:0] info: validated DS test. DS IN
+[1796286999] unbound[40:0] info: resolving test. DNSKEY IN
+[1796286999] unbound[40:0] info: validated DNSKEY test. DNSKEY IN
+[1796286999] unbound[40:0] info: validate(positive): sec_status_secure
+[1796286999] unbound[40:0] info: validation success test. DNSKEY IN
+[1796286999] unbound[40:0] info: resolving host000000.zone00.test. A IN
+[1796286999] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796286999] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796286999] unbound[40:0] info: query response was REFERRAL
+[1796286999] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796286999] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286999] unbound[40:0] info: query response was ANSWER
+[1796286999] unbound[40:0] info: validated DS zone00.test. DS IN
+[1796286999] unbound[40:0] info: resolving zone00.test. DNSKEY IN
+[1796286999] unbound[40:0] info: response for zone00.test. DNSKEY IN
+[1796286999] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286999] unbound[40:0] info: query response was ANSWER
+[1796286999] unbound[40:0] info: validated DNSKEY zone00.test. DNSKEY IN
+[1796286999] unbound[40:0] info: validate(positive): sec_status_secure
+[1796286999] unbound[40:0] info: validation success host000000.zone00.test. A IN
+[1796286999] unbound[40:0] info: resolving nx4e50797e7b57.zone00.test. A IN
+[1796286999] unbound[40:0] info: response for nx4e50797e7b57.zone00.test. A IN
+[1796286999] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796286999] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796286999] unbound[40:0] info: validate(nxdomain): sec_status_secure
+[1796286999] unbound[40:0] info: validation success nx4e50797e7b57.zone00.test. A IN
+[1796286999] unbound[40:0] info: resolving host000000.zone01.test. A IN
+[1796286999] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796286999] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796286999] unbound[40:0] info: query response was REFERRAL
+[1796286999] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796286999] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286999] unbound[40:0] info: query response was ANSWER
+[1796286999] unbound[40:0] info: validated DS zone01.test. DS IN
+[1796286999] unbound[40:0] info: resolving zone01.test. DNSKEY IN
+[1796286999] unbound[40:0] info: response for zone01.test. DNSKEY IN
+[1796286999] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286999] unbound[40:0] info: query response was ANSWER
+[1796286999] unbound[40:0] info: validated DNSKEY zone01.test. DNSKEY IN
+[1796286999] unbound[40:0] info: validate(positive): sec_status_secure
+[1796286999] unbound[40:0] info: validation success host000000.zone01.test. A IN
+[1796286999] unbound[40:0] info: resolving nx4e50797e7b57.zone01.test. A IN
+[1796286999] unbound[40:0] info: response for nx4e50797e7b57.zone01.test. A IN
+[1796286999] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796286999] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796286999] unbound[40:0] info: validate(nxdomain): sec_status_secure
+[1796286999] unbound[40:0] info: validation success nx4e50797e7b57.zone01.test. A IN
+[1796286999] unbound[40:0] info: control cmd:  stats
+[1796287001] unbound[7:0] warning: did not exit gracefully last time (40)
+[1796287001] unbound[7:0] notice: init module 0: validator
+[1796287001] unbound[7:0] notice: init module 1: iterator
+[1796287001] unbound[7:0] info: start of service (unbound 1.21.0).
+[1796287001] unbound[7:0] info: control cmd:  status
+[1796287001] unbound[7:0] info: control cmd:  status
+[1796287001] unbound[7:0] info: control cmd:  stop
+[1796287001] unbound[7:0] info: service stopped (unbound 1.21.0).
+[1796287001] unbound[7:0] info: server stats for thread 0: 0 queries, 0 answers from cache, 0 recursions, 0 prefetch, 0 rejected by ip ratelimiting
+[1796287001] unbound[7:0] info: server stats for thread 0: requestlist max 0 avg 0 exceeded 0 jostled 0
+[1796287001] unbound[7:0] info: mesh has 0 recursion states (0 with reply, 0 detached), 0 waiting replies, 0 recursion replies sent, 0 replies dropped, 0 states jostled out
+[1796287002] unbound[40:0] notice: init module 0: validator
+[1796287002] unbound[40:0] notice: init module 1: iterator
+[1796287002] unbound[40:0] info: start of service (unbound 1.21.0).
+[1796287002] unbound[40:0] info: control cmd:  status
+[1796287002] unbound[40:0] info: control cmd:  stats
+[1796287002] unbound[40:0] info: resolving . DNSKEY IN
+[1796287002] unbound[40:0] info: priming . IN NS
+[1796287002] unbound[40:0] info: response for . NS IN
+[1796287002] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: priming successful for . NS IN
+[1796287002] unbound[40:0] info: response for . DNSKEY IN
+[1796287002] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: prime trust anchor
+[1796287002] unbound[40:0] info: generate keytag query _ta-5061. NULL IN
+[1796287002] unbound[40:0] info: resolving . DNSKEY IN
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[31m    ERROR (mtllib.c:mtllib_verify_with_ctx_str:1040): There is no valid ladder to use for validating this signature.  Please fetch a valid ladder.[0m
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification FAILED, insufficient information to validate.
+[1796287002] unbound[40:0] info: validate keys with anchor(DS): sec_status_extend
+[1796287002] unbound[40:0] info: failed to prime trust anchor -- DNSKEY requires updated MTL ladder to complete validation . DNSKEY IN
+[1796287002] unbound[40:0] info: resolving . DNSKEY IN
+[1796287002] unbound[40:0] info: prime trust anchor
+[1796287002] unbound[40:0] info: generate keytag query _ta-5061. NULL IN
+[1796287002] unbound[40:0] info: resolving _ta-5061. NULL IN
+[1796287002] unbound[40:0] info: resolving . DNSKEY IN
+[1796287002] unbound[40:0] info: response for _ta-5061. NULL IN
+[1796287002] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287002] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796287002] unbound[40:0] info: response for . DNSKEY IN
+[1796287002] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: validate keys with anchor(DS): sec_status_secure
+[1796287002] unbound[40:0] info: Successfully primed trust anchor . DNSKEY IN
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287002] unbound[40:0] info: validation success . DNSKEY IN
+[1796287002] unbound[40:0] info: response for . DNSKEY IN
+[1796287002] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: resolving test. DNSKEY IN
+[1796287002] unbound[40:0] info: response for test. DNSKEY IN
+[1796287002] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287002] unbound[40:0] info: query response was REFERRAL
+[1796287002] unbound[40:0] info: response for test. DNSKEY IN
+[1796287002] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: validated DS test. DS IN
+[1796287002] unbound[40:0] info: resolving test. DNSKEY IN
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[31m    ERROR (mtllib.c:mtllib_verify_with_ctx_str:1040): There is no valid ladder to use for validating this signature.  Please fetch a valid ladder.[0m
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification FAILED, insufficient information to validate.
+[1796287002] unbound[40:0] info: resolving test. DNSKEY IN
+[1796287002] unbound[40:0] info: resolving test. DNSKEY IN
+[1796287002] unbound[40:0] info: response for test. DNSKEY IN
+[1796287002] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: response for test. DNSKEY IN
+[1796287002] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: validated DNSKEY test. DNSKEY IN
+[1796287002] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287002] unbound[40:0] info: validation success test. DNSKEY IN
+[1796287002] unbound[40:0] info: resolving host000000.zone00.test. A IN
+[1796287002] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796287002] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287002] unbound[40:0] info: query response was REFERRAL
+[1796287002] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796287002] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: validated DS zone00.test. DS IN
+[1796287002] unbound[40:0] info: resolving zone00.test. DNSKEY IN
+[1796287002] unbound[40:0] info: response for zone00.test. DNSKEY IN
+[1796287002] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[31m    ERROR (mtllib.c:mtllib_verify_with_ctx_str:1040): There is no valid ladder to use for validating this signature.  Please fetch a valid ladder.[0m
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification FAILED, insufficient information to validate.
+[1796287002] unbound[40:0] info: resolving zone00.test. DNSKEY IN
+[1796287002] unbound[40:0] info: resolving zone00.test. DNSKEY IN
+[1796287002] unbound[40:0] info: response for zone00.test. DNSKEY IN
+[1796287002] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: response for zone00.test. DNSKEY IN
+[1796287002] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: validated DNSKEY zone00.test. DNSKEY IN
+[1796287002] unbound[40:0] info: Validate: message contains bad rrsets
+[1796287002] unbound[40:0] info: resolving host000000.zone00.test. A IN
+[1796287002] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796287002] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287002] unbound[40:0] info: validation success host000000.zone00.test. A IN
+[1796287002] unbound[40:0] info: resolving nx4e50797e7b57.zone00.test. A IN
+[1796287002] unbound[40:0] info: response for nx4e50797e7b57.zone00.test. A IN
+[1796287002] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287002] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: validate(nxdomain): sec_status_secure
+[1796287002] unbound[40:0] info: validation success nx4e50797e7b57.zone00.test. A IN
+[1796287002] unbound[40:0] info: resolving host000000.zone01.test. A IN
+[1796287002] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796287002] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287002] unbound[40:0] info: query response was REFERRAL
+[1796287002] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796287002] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: validated DS zone01.test. DS IN
+[1796287002] unbound[40:0] info: resolving zone01.test. DNSKEY IN
+[1796287002] unbound[40:0] info: response for zone01.test. DNSKEY IN
+[1796287002] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[31m    ERROR (mtllib.c:mtllib_verify_with_ctx_str:1040): There is no valid ladder to use for validating this signature.  Please fetch a valid ladder.[0m
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification FAILED, insufficient information to validate.
+[1796287002] unbound[40:0] info: resolving zone01.test. DNSKEY IN
+[1796287002] unbound[40:0] info: resolving zone01.test. DNSKEY IN
+[1796287002] unbound[40:0] info: response for zone01.test. DNSKEY IN
+[1796287002] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: response for zone01.test. DNSKEY IN
+[1796287002] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: validated DNSKEY zone01.test. DNSKEY IN
+[1796287002] unbound[40:0] info: Validate: message contains bad rrsets
+[1796287002] unbound[40:0] info: resolving host000000.zone01.test. A IN
+[1796287002] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796287002] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287002] unbound[40:0] info: query response was ANSWER
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287002] unbound[40:0] info: validation success host000000.zone01.test. A IN
+[1796287002] unbound[40:0] info: resolving nx4e50797e7b57.zone01.test. A IN
+[1796287002] unbound[40:0] info: response for nx4e50797e7b57.zone01.test. A IN
+[1796287002] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287002] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287002] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287002] unbound[40:0] info: validate(nxdomain): sec_status_secure
+[1796287002] unbound[40:0] info: validation success nx4e50797e7b57.zone01.test. A IN
+[1796287002] unbound[40:0] info: control cmd:  stats
+[1796287005] unbound[40:0] info: service stopped (unbound 1.21.0).
+[1796287005] unbound[40:0] info: server stats for thread 0: 0 queries, 0 answers from cache, 0 recursions, 0 prefetch, 0 rejected by ip ratelimiting
+[1796287005] unbound[40:0] info: server stats for thread 0: requestlist max 0 avg 0 exceeded 0 jostled 0
+[1796287005] unbound[40:0] info: mesh has 0 recursion states (0 with reply, 0 detached), 0 waiting replies, 0 recursion replies sent, 0 replies dropped, 0 states jostled out
+[1796287005] unbound[7:0] notice: init module 0: validator
+[1796287005] unbound[7:0] notice: init module 1: iterator
+[1796287005] unbound[7:0] info: start of service (unbound 1.21.0).
+[1796287005] unbound[7:0] info: control cmd:  status
+[1796287006] unbound[7:0] info: control cmd:  status
+[1796287006] unbound[7:0] info: control cmd:  stop
+[1796287006] unbound[7:0] info: service stopped (unbound 1.21.0).
+[1796287006] unbound[7:0] info: server stats for thread 0: 0 queries, 0 answers from cache, 0 recursions, 0 prefetch, 0 rejected by ip ratelimiting
+[1796287006] unbound[7:0] info: server stats for thread 0: requestlist max 0 avg 0 exceeded 0 jostled 0
+[1796287006] unbound[7:0] info: mesh has 0 recursion states (0 with reply, 0 detached), 0 waiting replies, 0 recursion replies sent, 0 replies dropped, 0 states jostled out
+[1796287006] unbound[40:0] notice: init module 0: validator
+[1796287006] unbound[40:0] notice: init module 1: iterator
+[1796287006] unbound[40:0] info: start of service (unbound 1.21.0).
+[1796287006] unbound[40:0] info: control cmd:  status
+[1796287006] unbound[40:0] info: control cmd:  stats
+[1796287006] unbound[40:0] info: resolving . DNSKEY IN
+[1796287006] unbound[40:0] info: priming . IN NS
+[1796287006] unbound[40:0] info: response for . NS IN
+[1796287006] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287006] unbound[40:0] info: query response was ANSWER
+[1796287006] unbound[40:0] info: priming successful for . NS IN
+[1796287006] unbound[40:0] info: response for . DNSKEY IN
+[1796287006] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287006] unbound[40:0] info: query response was ANSWER
+[1796287006] unbound[40:0] info: prime trust anchor
+[1796287006] unbound[40:0] info: generate keytag query _ta-4ec7. NULL IN
+[1796287006] unbound[40:0] info: resolving . DNSKEY IN
+[1796287006] unbound[40:0] info: validate keys with anchor(DS): sec_status_secure
+[1796287006] unbound[40:0] info: Successfully primed trust anchor . DNSKEY IN
+[1796287006] unbound[40:0] info: resolving _ta-4ec7. NULL IN
+[1796287006] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287006] unbound[40:0] info: validation success . DNSKEY IN
+[1796287006] unbound[40:0] info: response for _ta-4ec7. NULL IN
+[1796287006] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287006] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796287006] unbound[40:0] info: resolving test. DNSKEY IN
+[1796287006] unbound[40:0] info: response for test. DNSKEY IN
+[1796287006] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287006] unbound[40:0] info: query response was REFERRAL
+[1796287006] unbound[40:0] info: response for test. DNSKEY IN
+[1796287006] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287006] unbound[40:0] info: query response was ANSWER
+[1796287006] unbound[40:0] info: validated DS test. DS IN
+[1796287006] unbound[40:0] info: resolving test. DNSKEY IN
+[1796287006] unbound[40:0] info: validated DNSKEY test. DNSKEY IN
+[1796287006] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287006] unbound[40:0] info: validation success test. DNSKEY IN
+[1796287006] unbound[40:0] info: resolving host000000.zone00.test. A IN
+[1796287006] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796287006] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287006] unbound[40:0] info: query response was REFERRAL
+[1796287006] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796287006] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287006] unbound[40:0] info: query response was ANSWER
+[1796287006] unbound[40:0] info: validated DS zone00.test. DS IN
+[1796287006] unbound[40:0] info: resolving zone00.test. DNSKEY IN
+[1796287006] unbound[40:0] info: response for zone00.test. DNSKEY IN
+[1796287006] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287006] unbound[40:0] info: query response was ANSWER
+[1796287006] unbound[40:0] info: validated DNSKEY zone00.test. DNSKEY IN
+[1796287006] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287006] unbound[40:0] info: validation success host000000.zone00.test. A IN
+[1796287006] unbound[40:0] info: resolving nx4e50797e7b57.zone00.test. A IN
+[1796287006] unbound[40:0] info: response for nx4e50797e7b57.zone00.test. A IN
+[1796287006] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287006] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796287006] unbound[40:0] info: validate(nxdomain): sec_status_secure
+[1796287006] unbound[40:0] info: validation success nx4e50797e7b57.zone00.test. A IN
+[1796287006] unbound[40:0] info: resolving host000000.zone01.test. A IN
+[1796287006] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796287006] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287006] unbound[40:0] info: query response was REFERRAL
+[1796287006] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796287006] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287006] unbound[40:0] info: query response was ANSWER
+[1796287006] unbound[40:0] info: validated DS zone01.test. DS IN
+[1796287006] unbound[40:0] info: resolving zone01.test. DNSKEY IN
+[1796287006] unbound[40:0] info: response for zone01.test. DNSKEY IN
+[1796287006] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287006] unbound[40:0] info: query response was ANSWER
+[1796287006] unbound[40:0] info: validated DNSKEY zone01.test. DNSKEY IN
+[1796287006] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287006] unbound[40:0] info: validation success host000000.zone01.test. A IN
+[1796287006] unbound[40:0] info: resolving nx4e50797e7b57.zone01.test. A IN
+[1796287006] unbound[40:0] info: response for nx4e50797e7b57.zone01.test. A IN
+[1796287006] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287006] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796287006] unbound[40:0] info: validate(nxdomain): sec_status_secure
+[1796287006] unbound[40:0] info: validation success nx4e50797e7b57.zone01.test. A IN
+[1796287006] unbound[40:0] info: control cmd:  stats
+[1796287008] unbound[7:0] warning: did not exit gracefully last time (40)
+[1796287008] unbound[7:0] notice: init module 0: validator
+[1796287008] unbound[7:0] notice: init module 1: iterator
+[1796287008] unbound[7:0] info: start of service (unbound 1.21.0).
+[1796287008] unbound[7:0] info: control cmd:  status
+[1796287009] unbound[7:0] info: control cmd:  status
+[1796287009] unbound[7:0] info: control cmd:  stop
+[1796287009] unbound[7:0] info: service stopped (unbound 1.21.0).
+[1796287009] unbound[7:0] info: server stats for thread 0: 0 queries, 0 answers from cache, 0 recursions, 0 prefetch, 0 rejected by ip ratelimiting
+[1796287009] unbound[7:0] info: server stats for thread 0: requestlist max 0 avg 0 exceeded 0 jostled 0
+[1796287009] unbound[7:0] info: mesh has 0 recursion states (0 with reply, 0 detached), 0 waiting replies, 0 recursion replies sent, 0 replies dropped, 0 states jostled out
+[1796287009] unbound[40:0] notice: init module 0: validator
+[1796287009] unbound[40:0] notice: init module 1: iterator
+[1796287009] unbound[40:0] info: start of service (unbound 1.21.0).
+[1796287009] unbound[40:0] info: control cmd:  status
+[1796287009] unbound[40:0] info: control cmd:  stats
+[1796287009] unbound[40:0] info: resolving . DNSKEY IN
+[1796287009] unbound[40:0] info: priming . IN NS
+[1796287009] unbound[40:0] info: response for . NS IN
+[1796287009] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287009] unbound[40:0] info: query response was ANSWER
+[1796287009] unbound[40:0] info: priming successful for . NS IN
+[1796287009] unbound[40:0] info: response for . DNSKEY IN
+[1796287009] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287009] unbound[40:0] info: query response was ANSWER
+[1796287009] unbound[40:0] info: prime trust anchor
+[1796287009] unbound[40:0] info: generate keytag query _ta-1b33. NULL IN
+[1796287009] unbound[40:0] info: resolving . DNSKEY IN
+[1796287009] unbound[40:0] info: validate keys with anchor(DS): sec_status_secure
+[1796287009] unbound[40:0] info: Successfully primed trust anchor . DNSKEY IN
+[1796287009] unbound[40:0] info: resolving _ta-1b33. NULL IN
+[1796287009] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287009] unbound[40:0] info: validation success . DNSKEY IN
+[1796287009] unbound[40:0] info: response for _ta-1b33. NULL IN
+[1796287009] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287009] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796287009] unbound[40:0] info: resolving test. DNSKEY IN
+[1796287009] unbound[40:0] info: response for test. DNSKEY IN
+[1796287009] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287009] unbound[40:0] info: query response was REFERRAL
+[1796287009] unbound[40:0] info: response for test. DNSKEY IN
+[1796287009] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287009] unbound[40:0] info: query response was ANSWER
+[1796287009] unbound[40:0] info: validated DS test. DS IN
+[1796287009] unbound[40:0] info: resolving test. DNSKEY IN
+[1796287009] unbound[40:0] info: validated DNSKEY test. DNSKEY IN
+[1796287009] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287009] unbound[40:0] info: validation success test. DNSKEY IN
+[1796287009] unbound[40:0] info: resolving host000000.zone00.test. A IN
+[1796287009] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796287009] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287009] unbound[40:0] info: query response was REFERRAL
+[1796287009] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796287009] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287009] unbound[40:0] info: query response was ANSWER
+[1796287009] unbound[40:0] info: validated DS zone00.test. DS IN
+[1796287009] unbound[40:0] info: resolving zone00.test. DNSKEY IN
+[1796287009] unbound[40:0] info: response for zone00.test. DNSKEY IN
+[1796287009] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287009] unbound[40:0] info: query response was ANSWER
+[1796287009] unbound[40:0] info: validated DNSKEY zone00.test. DNSKEY IN
+[1796287009] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287009] unbound[40:0] info: validation success host000000.zone00.test. A IN
+[1796287009] unbound[40:0] info: resolving nx4e50797e7b57.zone00.test. A IN
+[1796287009] unbound[40:0] info: response for nx4e50797e7b57.zone00.test. A IN
+[1796287009] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287009] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796287009] unbound[40:0] info: validate(nxdomain): sec_status_secure
+[1796287009] unbound[40:0] info: validation success nx4e50797e7b57.zone00.test. A IN
+[1796287009] unbound[40:0] info: resolving host000000.zone01.test. A IN
+[1796287009] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796287009] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287009] unbound[40:0] info: query response was REFERRAL
+[1796287009] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796287009] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287009] unbound[40:0] info: query response was ANSWER
+[1796287009] unbound[40:0] info: validated DS zone01.test. DS IN
+[1796287009] unbound[40:0] info: resolving zone01.test. DNSKEY IN
+[1796287009] unbound[40:0] info: response for zone01.test. DNSKEY IN
+[1796287009] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287009] unbound[40:0] info: query response was ANSWER
+[1796287009] unbound[40:0] info: validated DNSKEY zone01.test. DNSKEY IN
+[1796287009] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287009] unbound[40:0] info: validation success host000000.zone01.test. A IN
+[1796287009] unbound[40:0] info: resolving nx4e50797e7b57.zone01.test. A IN
+[1796287009] unbound[40:0] info: response for nx4e50797e7b57.zone01.test. A IN
+[1796287009] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287009] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796287009] unbound[40:0] info: validate(nxdomain): sec_status_secure
+[1796287009] unbound[40:0] info: validation success nx4e50797e7b57.zone01.test. A IN
+[1796287009] unbound[40:0] info: control cmd:  stats
+[1796287012] unbound[7:0] warning: did not exit gracefully last time (40)
+[1796287012] unbound[7:0] notice: init module 0: validator
+[1796287012] unbound[7:0] notice: init module 1: iterator
+[1796287012] unbound[7:0] info: start of service (unbound 1.21.0).
+[1796287012] unbound[7:0] info: control cmd:  status
+[1796287012] unbound[7:0] info: control cmd:  status
+[1796287012] unbound[7:0] info: control cmd:  stop
+[1796287012] unbound[7:0] info: service stopped (unbound 1.21.0).
+[1796287012] unbound[7:0] info: server stats for thread 0: 0 queries, 0 answers from cache, 0 recursions, 0 prefetch, 0 rejected by ip ratelimiting
+[1796287012] unbound[7:0] info: server stats for thread 0: requestlist max 0 avg 0 exceeded 0 jostled 0
+[1796287012] unbound[7:0] info: mesh has 0 recursion states (0 with reply, 0 detached), 0 waiting replies, 0 recursion replies sent, 0 replies dropped, 0 states jostled out
+[1796287012] unbound[40:0] notice: init module 0: validator
+[1796287012] unbound[40:0] notice: init module 1: iterator
+[1796287012] unbound[40:0] info: start of service (unbound 1.21.0).
+[1796287012] unbound[40:0] info: control cmd:  status
+[1796287012] unbound[40:0] info: control cmd:  stats
+[1796287013] unbound[40:0] info: resolving . DNSKEY IN
+[1796287013] unbound[40:0] info: priming . IN NS
+[1796287013] unbound[40:0] info: response for . NS IN
+[1796287013] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: priming successful for . NS IN
+[1796287013] unbound[40:0] info: response for . DNSKEY IN
+[1796287013] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: prime trust anchor
+[1796287013] unbound[40:0] info: generate keytag query _ta-5061. NULL IN
+[1796287013] unbound[40:0] info: resolving . DNSKEY IN
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[31m    ERROR (mtllib.c:mtllib_verify_with_ctx_str:1040): There is no valid ladder to use for validating this signature.  Please fetch a valid ladder.[0m
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification FAILED, insufficient information to validate.
+[1796287013] unbound[40:0] info: validate keys with anchor(DS): sec_status_extend
+[1796287013] unbound[40:0] info: failed to prime trust anchor -- DNSKEY requires updated MTL ladder to complete validation . DNSKEY IN
+[1796287013] unbound[40:0] info: resolving . DNSKEY IN
+[1796287013] unbound[40:0] info: prime trust anchor
+[1796287013] unbound[40:0] info: generate keytag query _ta-5061. NULL IN
+[1796287013] unbound[40:0] info: resolving _ta-5061. NULL IN
+[1796287013] unbound[40:0] info: resolving . DNSKEY IN
+[1796287013] unbound[40:0] info: response for _ta-5061. NULL IN
+[1796287013] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287013] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796287013] unbound[40:0] info: response for . DNSKEY IN
+[1796287013] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: validate keys with anchor(DS): sec_status_secure
+[1796287013] unbound[40:0] info: Successfully primed trust anchor . DNSKEY IN
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287013] unbound[40:0] info: validation success . DNSKEY IN
+[1796287013] unbound[40:0] info: response for . DNSKEY IN
+[1796287013] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: resolving test. DNSKEY IN
+[1796287013] unbound[40:0] info: response for test. DNSKEY IN
+[1796287013] unbound[40:0] info: reply from <.> 10.57.0.2#53
+[1796287013] unbound[40:0] info: query response was REFERRAL
+[1796287013] unbound[40:0] info: response for test. DNSKEY IN
+[1796287013] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: validated DS test. DS IN
+[1796287013] unbound[40:0] info: resolving test. DNSKEY IN
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[31m    ERROR (mtllib.c:mtllib_verify_with_ctx_str:1040): There is no valid ladder to use for validating this signature.  Please fetch a valid ladder.[0m
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification FAILED, insufficient information to validate.
+[1796287013] unbound[40:0] info: resolving test. DNSKEY IN
+[1796287013] unbound[40:0] info: resolving test. DNSKEY IN
+[1796287013] unbound[40:0] info: response for test. DNSKEY IN
+[1796287013] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: response for test. DNSKEY IN
+[1796287013] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: validated DNSKEY test. DNSKEY IN
+[1796287013] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287013] unbound[40:0] info: validation success test. DNSKEY IN
+[1796287013] unbound[40:0] info: resolving host000000.zone00.test. A IN
+[1796287013] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796287013] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287013] unbound[40:0] info: query response was REFERRAL
+[1796287013] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796287013] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: validated DS zone00.test. DS IN
+[1796287013] unbound[40:0] info: resolving zone00.test. DNSKEY IN
+[1796287013] unbound[40:0] info: response for zone00.test. DNSKEY IN
+[1796287013] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[31m    ERROR (mtllib.c:mtllib_verify_with_ctx_str:1040): There is no valid ladder to use for validating this signature.  Please fetch a valid ladder.[0m
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification FAILED, insufficient information to validate.
+[1796287013] unbound[40:0] info: resolving zone00.test. DNSKEY IN
+[1796287013] unbound[40:0] info: resolving zone00.test. DNSKEY IN
+[1796287013] unbound[40:0] info: response for zone00.test. DNSKEY IN
+[1796287013] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: response for zone00.test. DNSKEY IN
+[1796287013] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: validated DNSKEY zone00.test. DNSKEY IN
+[1796287013] unbound[40:0] info: Validate: message contains bad rrsets
+[1796287013] unbound[40:0] info: resolving host000000.zone00.test. A IN
+[1796287013] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796287013] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287013] unbound[40:0] info: validation success host000000.zone00.test. A IN
+[1796287013] unbound[40:0] info: resolving nx4e50797e7b57.zone00.test. A IN
+[1796287013] unbound[40:0] info: response for nx4e50797e7b57.zone00.test. A IN
+[1796287013] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287013] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: validate(nxdomain): sec_status_secure
+[1796287013] unbound[40:0] info: validation success nx4e50797e7b57.zone00.test. A IN
+[1796287013] unbound[40:0] info: resolving host000000.zone01.test. A IN
+[1796287013] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796287013] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287013] unbound[40:0] info: query response was REFERRAL
+[1796287013] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796287013] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: validated DS zone01.test. DS IN
+[1796287013] unbound[40:0] info: resolving zone01.test. DNSKEY IN
+[1796287013] unbound[40:0] info: response for zone01.test. DNSKEY IN
+[1796287013] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[31m    ERROR (mtllib.c:mtllib_verify_with_ctx_str:1040): There is no valid ladder to use for validating this signature.  Please fetch a valid ladder.[0m
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification FAILED, insufficient information to validate.
+[1796287013] unbound[40:0] info: resolving zone01.test. DNSKEY IN
+[1796287013] unbound[40:0] info: resolving zone01.test. DNSKEY IN
+[1796287013] unbound[40:0] info: response for zone01.test. DNSKEY IN
+[1796287013] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: response for zone01.test. DNSKEY IN
+[1796287013] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: MTL signature (130) - Full Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: validated DNSKEY zone01.test. DNSKEY IN
+[1796287013] unbound[40:0] info: Validate: message contains bad rrsets
+[1796287013] unbound[40:0] info: resolving host000000.zone01.test. A IN
+[1796287013] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796287013] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287013] unbound[40:0] info: query response was ANSWER
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: validate(positive): sec_status_secure
+[1796287013] unbound[40:0] info: validation success host000000.zone01.test. A IN
+[1796287013] unbound[40:0] info: resolving nx4e50797e7b57.zone01.test. A IN
+[1796287013] unbound[40:0] info: response for nx4e50797e7b57.zone01.test. A IN
+[1796287013] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287013] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: MTL signature (130) - No Full Signature
+[1796287013] unbound[40:0] info: MTL signature (130) - Condensed Signature Verification SUCCESS!
+[1796287013] unbound[40:0] info: validate(nxdomain): sec_status_secure
+[1796287013] unbound[40:0] info: validation success nx4e50797e7b57.zone01.test. A IN
+[1796287013] unbound[40:0] info: control cmd:  stats

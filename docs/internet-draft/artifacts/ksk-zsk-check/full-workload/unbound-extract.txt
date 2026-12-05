@@ -1,0 +1,35 @@
+67:[1796287096] unbound[40:0] info: DS rrset in DS response did not verify
+77:[1796287096] unbound[40:0] info: validated DS lab. DS IN
+88:[1796287096] unbound[40:0] info: DS rrset in DS response did not verify
+95:[1796287096] unbound[40:0] info: validated DS zone07.lab. DS IN
+144:[1796287096] unbound[40:0] info: validated DS test. DS IN
+166:[1796287096] unbound[40:0] info: DS rrset in DS response did not verify
+173:[1796287096] unbound[40:0] info: validated DS zone02.test. DS IN
+263:[1796287096] unbound[40:0] info: validated DS zone03.lab. DS IN
+339:[1796287096] unbound[40:0] info: validated DS zone05.lab. DS IN
+482:[1796287096] unbound[40:0] error: SERVFAIL <nx666d41c99f8b.zone05.lab. A IN>: max validation suspends reached, too many RRSIG validations
+535:[1796287096] unbound[40:0] info: validated DS zone00.test. DS IN
+611:[1796287096] unbound[40:0] info: validated DS zone06.test. DS IN
+754:[1796287096] unbound[40:0] error: SERVFAIL <nxc0e7bfa1b9d0.zone06.test. A IN>: max validation suspends reached, too many RRSIG validations
+771:[1796287096] unbound[40:0] info: validated DS zone04.test. DS IN
+865:[1796287096] unbound[40:0] info: validated DS zone01.lab. DS IN
+4138:[1796287102] unbound[40:0] info: validation failure <nx666d41c99f8b.zone05.lab. A IN>: misc failure
+4178:[1796287102] unbound[40:0] info: validation failure <nxc0e7bfa1b9d0.zone06.test. A IN>: misc failure
+4246:[1796287107] unbound[167:0] info: DS rrset in DS response did not verify
+4256:[1796287107] unbound[167:0] info: validated DS lab. DS IN
+4267:[1796287107] unbound[167:0] info: DS rrset in DS response did not verify
+4274:[1796287107] unbound[167:0] info: validated DS zone07.lab. DS IN
+4329:[1796287108] unbound[167:0] info: validated DS test. DS IN
+4352:[1796287108] unbound[167:0] info: DS rrset in DS response did not verify
+4363:[1796287108] unbound[167:0] info: DS rrset in DS response did not verify
+4369:[1796287108] unbound[167:0] info: validated DS zone02.test. DS IN
+4465:[1796287109] unbound[167:0] info: validated DS zone03.lab. DS IN
+4547:[1796287110] unbound[167:0] info: validated DS zone05.lab. DS IN
+4686:[1796287112] unbound[167:0] error: SERVFAIL <nx666d41c99f8b.zone05.lab. A IN>: max validation suspends reached, too many RRSIG validations
+4745:[1796287115] unbound[167:0] info: validated DS zone00.test. DS IN
+4827:[1796287116] unbound[167:0] info: validated DS zone06.test. DS IN
+4962:[1796287118] unbound[167:0] error: SERVFAIL <nxc0e7bfa1b9d0.zone06.test. A IN>: max validation suspends reached, too many RRSIG validations
+4979:[1796287118] unbound[167:0] info: validated DS zone04.test. DS IN
+5079:[1796287119] unbound[167:0] info: validated DS zone01.lab. DS IN
+8365:[1796287157] unbound[167:0] info: validation failure <nx666d41c99f8b.zone05.lab. A IN>: misc failure
+8405:[1796287157] unbound[167:0] info: validation failure <nxc0e7bfa1b9d0.zone06.test. A IN>: misc failure

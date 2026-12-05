@@ -1,0 +1,56 @@
+[ecdsa] {'root': 'ECDSAP256SHA256', 'tld': 'ECDSAP256SHA256', 'sld': 'ECDSAP256SHA256'}
+   ok   .                                  DNSKEY NOERROR  AD=1    280 B udp          5.0 ms
+   ok   test.                              DNSKEY NOERROR  AD=1    293 B udp          3.5 ms
+   ok   host000000.zone00.test.            A      NOERROR  AD=1    174 B udp          3.8 ms
+   ok   nx4e50797e7b57.zone00.test.        A      NXDOMAIN AD=1    772 B udp          4.1 ms
+   ok   host000000.zone01.test.            A      NOERROR  AD=1    174 B udp          3.6 ms
+   ok   nx4e50797e7b57.zone01.test.        A      NXDOMAIN AD=1    586 B udp          4.0 ms
+   unbound: secure 6  bogus 0  upstream tcp 0
+[slh-dsa] {'root': 'SLH-DSA-SHA2-128s', 'tld': 'SLH-DSA-SHA2-128s', 'sld': 'SLH-DSA-SHA2-128s'}
+   ok   .                                  DNSKEY NOERROR  AD=1   8038 B udp+tcp      8.0 ms
+   ok   test.                              DNSKEY NOERROR  AD=1   8056 B udp+tcp      8.4 ms
+   ok   host000000.zone00.test.            A      NOERROR  AD=1   8019 B udp+tcp      8.8 ms
+   ok   nx4e50797e7b57.zone00.test.        A      NXDOMAIN AD=1  31997 B udp+tcp      6.9 ms
+   ok   host000000.zone01.test.            A      NOERROR  AD=1   8019 B udp+tcp     11.5 ms
+   ok   nx4e50797e7b57.zone01.test.        A      NXDOMAIN AD=1  24019 B udp+tcp      6.3 ms
+   unbound: secure 12  bogus 0  upstream tcp 3
+[mtl] {'root': 'SLH-DSA-SHA2-128s-MTL-SHA2-128', 'tld': 'SLH-DSA-SHA2-128s-MTL-SHA2-128', 'sld': 'SLH-DSA-SHA2-128s-MTL-SHA2-128'}
+   ok   .                                  DNSKEY NOERROR  AD=1    229 B udp          5.3 ms
+   FAIL test.                              DNSKEY SERVFAIL AD=0     33 B udp          3.5 ms
+   FAIL host000000.zone00.test.            A      SERVFAIL AD=0     51 B udp          1.3 ms
+   FAIL nx4e50797e7b57.zone00.test.        A      SERVFAIL AD=0     55 B udp          1.2 ms
+   FAIL host000000.zone01.test.            A      SERVFAIL AD=0     51 B udp          1.0 ms
+   FAIL nx4e50797e7b57.zone01.test.        A      SERVFAIL AD=0     55 B udp          1.5 ms
+   unbound: secure 1  bogus 5  upstream tcp 1
+[1796287063] unbound[40:0] info: DS rrset in DS response did not verify
+[1796287063] unbound[40:0] info: Could not establish a chain of trust to keys for test. DNSKEY IN
+[1796287063] unbound[40:0] info: validation failure <test. DNSKEY IN>: from 10.57.0.2 for DS test. while building chain of trust
+[1796287063] unbound[40:0] info: resolving host000000.zone00.test. A IN
+[1796287063] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796287063] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287063] unbound[40:0] info: query response was REFERRAL
+[1796287063] unbound[40:0] info: response for host000000.zone00.test. A IN
+[1796287063] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287063] unbound[40:0] info: query response was ANSWER
+[1796287063] unbound[40:0] info: validation failure <host000000.zone00.test. A IN>: key for validation test. is marked as invalid because of a previous
+[1796287063] unbound[40:0] info: resolving nx4e50797e7b57.zone00.test. A IN
+[1796287063] unbound[40:0] info: response for nx4e50797e7b57.zone00.test. A IN
+[1796287063] unbound[40:0] info: reply from <zone00.test.> 10.57.0.21#53
+[1796287063] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796287063] unbound[40:0] info: validation failure <nx4e50797e7b57.zone00.test. A IN>: key for validation test. is marked as invalid because of a previous
+[1796287063] unbound[40:0] info: resolving host000000.zone01.test. A IN
+[1796287063] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796287063] unbound[40:0] info: reply from <test.> 10.57.0.11#53
+[1796287063] unbound[40:0] info: query response was REFERRAL
+[1796287063] unbound[40:0] info: response for host000000.zone01.test. A IN
+[1796287063] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287063] unbound[40:0] info: query response was ANSWER
+[1796287063] unbound[40:0] info: validation failure <host000000.zone01.test. A IN>: key for validation test. is marked as invalid because of a previous
+[1796287063] unbound[40:0] info: resolving nx4e50797e7b57.zone01.test. A IN
+[1796287063] unbound[40:0] info: response for nx4e50797e7b57.zone01.test. A IN
+[1796287063] unbound[40:0] info: reply from <zone01.test.> 10.57.0.21#53
+[1796287063] unbound[40:0] info: query response was NXDOMAIN ANSWER
+[1796287063] unbound[40:0] info: validation failure <nx4e50797e7b57.zone01.test. A IN>: key for validation test. is marked as invalid because of a previous
+[1796287063] unbound[40:0] info: control cmd:  stats
+
+SMOKE FAILED (5 checks)

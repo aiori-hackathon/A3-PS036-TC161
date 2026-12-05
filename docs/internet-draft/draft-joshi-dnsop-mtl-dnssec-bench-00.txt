@@ -1,0 +1,1176 @@
+
+
+
+
+Domain Name System Operations                                   A. Joshi
+Internet-Draft                                              A. Natarajan
+Intended status: Informational                            PES University
+Expires: 8 June 2027                                     5 December 2026
+
+
+  Measuring and Operating SLH-DSA-MTL DNSSEC in a Multi-Zone Hierarchy
+                 draft-joshi-dnsop-mtl-dnssec-bench-00
+
+Abstract
+
+   This document reports measurements from a private multi-zone DNS
+   hierarchy signed with SLH-DSA in Merkle Tree Ladder (MTL) mode, using
+   Verisign's reference stack (ldns, NSD, Unbound, and the MTL library).
+   It does not propose a new signature algorithm or change the DNSSEC
+   protocol.  In a seeded workload of 1000 queries against an empty
+   resolver cache, condensed MTL signatures needed about one sixteenth
+   of the upstream bytes of direct SLH-DSA signatures, and about 2.2
+   times those of ECDSA P-256.  Once the caches were filled, the
+   algorithms could not be told apart.  The document also describes the
+   limits of the lab, a resolver defect that can break DS validation
+   when a zone uses separate key-signing and zone-signing keys, and how
+   the measured behavior differs from newer designs that always send
+   full signatures.
+
+About This Document
+
+   This note is to be removed before publishing as an RFC.
+
+   Status information for this document may be found at
+   https://datatracker.ietf.org/doc/draft-joshi-dnsop-mtl-dnssec-bench/.
+
+   Discussion of this document takes place on the dnsop Working Group
+   mailing list (mailto:dnsop@ietf.org), which is archived at
+   https://mailarchive.ietf.org/arch/browse/dnsop/. Subscribe at
+   https://www.ietf.org/mailman/listinfo/dnsop/.
+
+Status of This Memo
+
+   This Internet-Draft is submitted in full conformance with the
+   provisions of BCP 78 and BCP 79.
+
+   Internet-Drafts are working documents of the Internet Engineering
+   Task Force (IETF).  Note that other groups may also distribute
+   working documents as Internet-Drafts.  The list of current Internet-
+   Drafts is at https://datatracker.ietf.org/drafts/current/.
+
+
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                  [Page 1]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   Internet-Drafts are draft documents valid for a maximum of six months
+   and may be updated, replaced, or obsoleted by other documents at any
+   time.  It is inappropriate to use Internet-Drafts as reference
+   material or to cite them other than as "work in progress."
+
+   This Internet-Draft will expire on 8 June 2027.
+
+Copyright Notice
+
+   Copyright (c) 2026 IETF Trust and the persons identified as the
+   document authors.  All rights reserved.
+
+   This document is subject to BCP 78 and the IETF Trust's Legal
+   Provisions Relating to IETF Documents (https://trustee.ietf.org/
+   license-info) in effect on the date of publication of this document.
+   Please review these documents carefully, as they describe your rights
+   and restrictions with respect to this document.  Code Components
+   extracted from this document must include Revised BSD License text as
+   described in Section 4.e of the Trust Legal Provisions and are
+   provided without warranty as described in the Revised BSD License.
+
+Table of Contents
+
+   1.  Introduction  . . . . . . . . . . . . . . . . . . . . . . . .   3
+   2.  Terminology . . . . . . . . . . . . . . . . . . . . . . . . .   3
+   3.  Lab Architecture  . . . . . . . . . . . . . . . . . . . . . .   4
+     3.1.  Hierarchy and Addressing  . . . . . . . . . . . . . . . .   4
+     3.2.  Software Stack  . . . . . . . . . . . . . . . . . . . . .   5
+     3.3.  Key Scheme  . . . . . . . . . . . . . . . . . . . . . . .   6
+   4.  Methodology . . . . . . . . . . . . . . . . . . . . . . . . .   6
+     4.1.  Workload  . . . . . . . . . . . . . . . . . . . . . . . .   6
+     4.2.  Factors . . . . . . . . . . . . . . . . . . . . . . . . .   7
+     4.3.  Cold and Warm Passes  . . . . . . . . . . . . . . . . . .   7
+     4.4.  Metrics . . . . . . . . . . . . . . . . . . . . . . . . .   7
+     4.5.  Limitations . . . . . . . . . . . . . . . . . . . . . . .   8
+   5.  Algorithms Compared . . . . . . . . . . . . . . . . . . . . .   9
+   6.  Results . . . . . . . . . . . . . . . . . . . . . . . . . . .   9
+     6.1.  Cold Pass, WAN, UDP Limit 1232  . . . . . . . . . . . . .  10
+     6.2.  Warm Pass . . . . . . . . . . . . . . . . . . . . . . . .  11
+     6.3.  UDP Limit 4096 and the LAN Profile  . . . . . . . . . . .  11
+     6.4.  What the Results Support  . . . . . . . . . . . . . . . .  12
+   7.  Interoperability Findings . . . . . . . . . . . . . . . . . .  12
+     7.1.  DS Validation with Separate KSK and ZSK . . . . . . . . .  12
+       7.1.1.  Cause . . . . . . . . . . . . . . . . . . . . . . . .  12
+       7.1.2.  Observed Effect . . . . . . . . . . . . . . . . . . .  13
+       7.1.3.  Conditions for Recovery . . . . . . . . . . . . . . .  14
+       7.1.4.  Workaround and Scope  . . . . . . . . . . . . . . . .  14
+     7.2.  Condensed by Default, Always Full, and SigTag . . . . . .  14
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                  [Page 2]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+     7.3.  Duplicate Full-Signature Queries for the Root DNSKEY  . .  15
+   8.  Relation to Existing Drafts . . . . . . . . . . . . . . . . .  15
+   9.  Security Considerations . . . . . . . . . . . . . . . . . . .  16
+   10. IANA Considerations . . . . . . . . . . . . . . . . . . . . .  16
+   11. Informative References  . . . . . . . . . . . . . . . . . . .  16
+   Appendix A.  Software Versions  . . . . . . . . . . . . . . . . .  19
+   Appendix B.  Result Files . . . . . . . . . . . . . . . . . . . .  19
+   Acknowledgments . . . . . . . . . . . . . . . . . . . . . . . . .  20
+   Authors' Addresses  . . . . . . . . . . . . . . . . . . . . . . .  20
+
+1.  Introduction
+
+   DNSSEC [RFC4033] [RFC4034] [RFC4035] authenticates DNS data with
+   public key signatures.  Signatures of the stateless hash-based
+   algorithm SLH-DSA [FIPS205] are much larger than those of the
+   classical algorithms in use today: 7856 bytes for the parameter set
+   SLH-DSA-SHA2-128s, against 64 bytes for ECDSA P-256 or Ed25519.
+   Large RRSIG records make it more likely that a response exceeds the
+   UDP payload size that the resolver advertises with EDNS(0) [RFC6891].
+   Such a response is truncated and the query is repeated over TCP,
+   which costs a validating resolver bandwidth and round trips.
+
+   Merkle Tree Ladder (MTL) mode [I-D.harvey-cfrg-mtl-mode]
+   [I-D.fregly-dnsop-slh-dsa-mtl-dnssec] spreads the cost of one
+   underlying signature over many RRsets.  The signer publishes a signed
+   ladder, and each RRset carries only a short authentication path to
+   it.  How much this helps in a multi-zone hierarchy depends on
+   resolver ladder caching, on how often the resolver must ask for a
+   full signature, on the key scheme of each zone, and on network delay.
+   Tables of signature sizes do not answer that question.
+
+   This document records what a container-based lab measured when it
+   compared classical DNSSEC algorithms, direct SLH-DSA, and SLH-DSA-MTL
+   across a private root, top-level domain (TLD), and second-level
+   domain (SLD) hierarchy.  The lab uses Verisign's MTL-mode reference
+   components.
+
+   All figures in Section 6 come from one lab run, identified as
+   20261014-142918.  The result files, the lab source code, and the
+   scripts used to check the figures are in the [CIPHEROPS] repository.
+   Appendix B lists them.
+
+2.  Terminology
+
+   This document contains no normative requirements.  It uses the
+   following terms:
+
+   Condensed signature:  An MTL authentication path without the signed
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                  [Page 3]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+      ladder.  Under [I-D.fregly-dnsop-slh-dsa-mtl-dnssec], a server
+      returns this form by default.
+
+   Full signature:  A condensed signature followed by the ladder that
+      covers it, signed with the underlying SLH-DSA key.  A resolver
+      asks for this form with the mtl-mode-full EDNS(0) option.  The
+      measured stack uses the experimental option code 65050.
+
+   Ladder cache:  The resolver's store of ladders whose signatures it
+      has already verified.  A condensed signature can be validated only
+      if a matching ladder is in this cache.
+
+   Cold pass:  A replay of the workload right after the Unbound process
+      has been restarted.  The restart empties the message, RRset, key,
+      and ladder caches.  A reload is not enough, because it keeps the
+      ladder cache.
+
+   Warm pass:  A second replay of the same workload, immediately after
+      the cold pass, with the caches filled.
+
+   Upstream:  Traffic between Unbound and the authoritative NSD servers
+      (root, TLD, and SLD).  It excludes traffic between the stub and
+      Unbound.
+
+   KSK, ZSK, CSK:  Key-signing key, zone-signing key, and combined
+      signing key.  A CSK is a single DNSKEY used in both roles.
+
+   AD:  The Authentic Data bit, which Unbound sets in its response to
+      the stub when it has validated the answer.
+
+   TC:  The truncation bit of a UDP response, which tells the client to
+      repeat the query over TCP.
+
+3.  Lab Architecture
+
+3.1.  Hierarchy and Addressing
+
+   The lab builds a private DNS hierarchy on an isolated container
+   network, 10.53.0.0/24, without Internet access.  Table 1 lists the
+   hosts.
+
+
+
+
+
+
+
+
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                  [Page 4]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+       +=============================+==============+=============+
+       | Role                        | Container    | Address     |
+       +=============================+==============+=============+
+       | Root NSD                    | eco-root     | 10.53.0.2   |
+       +-----------------------------+--------------+-------------+
+       | TLD NSD (test.)             | eco-tld-test | 10.53.0.11  |
+       +-----------------------------+--------------+-------------+
+       | TLD NSD (lab.)              | eco-tld-lab  | 10.53.0.12  |
+       +-----------------------------+--------------+-------------+
+       | SLD NSD (zones under test.) | eco-sld1     | 10.53.0.21  |
+       +-----------------------------+--------------+-------------+
+       | SLD NSD (zones under lab.)  | eco-sld2     | 10.53.0.22  |
+       +-----------------------------+--------------+-------------+
+       | Validating Unbound          | eco-unbound  | 10.53.0.53  |
+       +-----------------------------+--------------+-------------+
+       | Stub client and controller  | eco-client   | 10.53.0.100 |
+       +-----------------------------+--------------+-------------+
+
+                            Table 1: Lab Hosts
+
+   The hierarchy has eleven zones: the root, two TLDs (test. and lab.),
+   and eight second-level zones that alternate between the two TLDs.
+   The second-level zones hold 25, 100, 25, 250, 25, 100, 25, and 250
+   synthetic data names.  All zones are signed once, before the run, and
+   every trial serves the same signed files.
+
+   Zones are signed with NSEC3 [RFC5155] and zero additional iterations,
+   as [RFC9276] recommends.
+
+   The stub queries only Unbound.  Unbound uses root hints that point at
+   the lab root and a configured trust anchor (the DS record of the lab
+   root key).
+
+3.2.  Software Stack
+
+   The authoritative and recursive components are Verisign's MTL-mode
+   forks, built from pinned commits (Appendix A):
+
+   *  mtl-mode-ldns, for key generation and signing [VERISIGN-LDNS];
+
+   *  mtl-mode-nsd, the authoritative server [VERISIGN-NSD];
+
+   *  mtl-mode-unbound, the validating recursive resolver
+      [VERISIGN-UNBOUND];
+
+   *  the Verisign MTL library [VERISIGN-MTL] and liboqs [LIBOQS], which
+      provide the signature operations.
+
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                  [Page 5]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   The stack implements the behavior of
+   [I-D.fregly-dnsop-slh-dsa-mtl-dnssec]: condensed signatures by
+   default, and full signatures only when the resolver sends EDNS option
+   65050.
+
+   At these commits, the signer and the validator use the liboqs 0.14.0
+   implementation named SPHINCS+-SHA2-128s-simple, both for direct
+   signatures and as the underlying signature in MTL mode.  This is the
+   pre-standard form of SLH-DSA-SHA2-128s, not the final algorithm of
+   [FIPS205].  Its signatures have the same size, 7856 bytes, so the
+   message sizes are the same.  This document calls it SLH-DSA, as the
+   stack does.
+
+   The main Unbound settings are: one thread, 64 MB each for the message
+   and RRset caches, 4 MB for the ladder cache, QNAME minimisation on,
+   and prefetching, serving of expired data, and aggressive use of NSEC
+   off.
+
+3.3.  Key Scheme
+
+   Every zone in every scenario uses a CSK.  Separate KSKs and ZSKs were
+   avoided because, with this Unbound build, a DS RRset signed in MTL
+   mode by a separate ZSK can fail validation (Section 7.1).  The
+   classical and direct SLH-DSA scenarios also use a CSK, so that all
+   scenarios have the same key scheme.
+
+4.  Methodology
+
+4.1.  Workload
+
+   Each pass replays the same seeded list of 1000 stub queries (seed
+   20261005):
+
+   *  914 queries are for existing records and 86 are for nonexistent
+      names.  The generator draws each query as nonexistent with
+      probability 0.1, and all 86 names are different.
+
+   *  The zone of each query, and the name within the zone, are drawn
+      from Zipf distributions with exponents 1.0 and 1.1.
+
+   *  The list contains 344 distinct combinations of name and type.  The
+      other 656 queries are repeats, which the resolver can answer from
+      its cache even in a cold pass.
+
+   *  The stub sends one query at a time, advertises a UDP payload size
+      of 1232 bytes, and repeats truncated queries over TCP.  It does
+      not set the DO bit.  It relies on Unbound to validate and to set
+      AD.
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                  [Page 6]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   *  The query timeout is 5 seconds.
+
+4.2.  Factors
+
+   The run covers every combination of the following:
+
+   *  Scenario: ecdsa, ed25519, slh-dsa, mtl, and mixed-mtl (Section 5).
+
+   *  UDP limit: an edns-buffer-size of 1232 or 4096 bytes in Unbound.
+      This is the payload size that Unbound advertises to the
+      authoritative servers.
+
+   *  Network profile: lan, with no added delay, or wan.  The wan
+      profile uses Linux tc netem on Unbound's network interface to
+      delay each packet that Unbound sends: by 2 ms toward the client,
+      20 ms toward the root, 35 ms toward the TLDs, and 50 ms toward the
+      SLD servers.  Packets in the other direction are not delayed, so
+      these values are also the added round-trip times.  Neither profile
+      adds packet loss.
+
+   *  Trial: three per combination, each consisting of a cold pass and
+      then a warm pass.
+
+   This gives 120 passes and 120,000 stub queries.  The NSD servers are
+   configured for UDP payloads of up to 4096 bytes, so Unbound's setting
+   decides when a response is truncated.
+
+4.3.  Cold and Warm Passes
+
+   Before each trial, the controller stops Unbound and waits until a new
+   process is running.  The cold pass then starts with empty caches.
+   The warm pass follows immediately.  The records have a TTL of 3600
+   seconds, so they do not expire between the two passes.
+
+4.4.  Metrics
+
+   Three sources are recorded for each pass:
+
+   1.  a packet capture (tcpdump, port 53) on Unbound's network
+       interface, split by peer into client, root, TLD, and SLD traffic;
+
+   2.  the stub's log of every query, with latency, response code, AD
+       bit, and timeouts;
+
+   3.  Unbound's own statistics, read after the pass.
+
+
+
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                  [Page 7]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   Upstream bytes are the sum of UDP and TCP payload bytes in both
+   directions on the root, TLD, and SLD hops.  They exclude IP, UDP, and
+   TCP headers.  Upstream queries count queries over both transports, so
+   a query that is truncated and repeated over TCP counts twice.
+   Truncations are UDP responses to Unbound with the TC bit set.
+
+   Summed client latency is the total time that the stub waited for the
+   1000 answers.  Median and p95 are the 50th and 95th percentiles of
+   the latency of a single query.
+
+   Unless stated otherwise, each figure is the median of the three
+   trials, and a range is the smallest and largest of the three.
+   Confidence intervals are not given, because three trials are too few
+   for them.
+
+4.5.  Limitations
+
+   These are lab measurements.  They do not predict behavior on the
+   Internet.  The main limitations are:
+
+   *  Shared host: all containers run on one computer, in the WSL2
+      virtual machine of Docker Desktop.  Container CPU sets assign one
+      CPU to the client, one to Unbound, and two to the five NSD
+      servers, but these are virtual CPUs.  The host can still schedule
+      other work on the same physical cores.
+
+   *  Synthetic delay: the wan delays are constant, without jitter or
+      loss.
+
+   *  Fixed order: scenarios ran one after another, without
+      randomization, and no warm-up trial was discarded.  Latency
+      differences of a few percent should not be read as algorithm
+      effects.
+
+   *  Static zones: there is no re-signing, key rollover, or zone
+      transfer during the measurement.
+
+   *  CSK only: the results do not describe zones with separate KSKs and
+      ZSKs.
+
+   *  One stub, with one query outstanding at a time: concurrent load
+      was not measured.
+
+   *  One parameter set, in its pre-standard form (Section 3.2): the
+      byte counts depend on signature sizes, which are the same in the
+      final standard.  Signing and verification speed was not studied.
+
+
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                  [Page 8]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   *  Condensed by default: the savings reported for MTL depend on
+      servers sending condensed signatures unless asked for a full one.
+      They do not apply to designs in which every signature is full
+      (Section 7.2).
+
+5.  Algorithms Compared
+
+           +===========+===================+===================+
+           | Scenario  | Root and TLDs     | SLDs              |
+           +===========+===================+===================+
+           | ecdsa     | ECDSA P-256 (13)  | ECDSA P-256 (13)  |
+           +-----------+-------------------+-------------------+
+           | ed25519   | Ed25519 (15)      | Ed25519 (15)      |
+           +-----------+-------------------+-------------------+
+           | slh-dsa   | SLH-DSA (246)     | SLH-DSA (246)     |
+           +-----------+-------------------+-------------------+
+           | mtl       | SLH-DSA-MTL (130) | SLH-DSA-MTL (130) |
+           +-----------+-------------------+-------------------+
+           | mixed-mtl | ECDSA P-256 (13)  | SLH-DSA-MTL (130) |
+           +-----------+-------------------+-------------------+
+
+                 Table 2: Scenarios and Signing Algorithms
+
+   In Table 2, the DNSSEC algorithm number is given in parentheses.
+   SLH-DSA stands for SLH-DSA-SHA2-128s and SLH-DSA-MTL for SLH-DSA-
+   SHA2-128s-MTL-SHA2-128.  The numbers 130 and 246 are built into the
+   Verisign stack.  They lie in a range that the IANA registry of DNSSEC
+   algorithm numbers marks as reserved, and they are not assigned to
+   these algorithms.
+
+   The ecdsa and ed25519 scenarios are the classical baselines.  The
+   slh-dsa scenario signs every RRset directly.  The mixed-mtl scenario
+   sketches a partial deployment, in which only the second-level zones
+   use MTL mode.
+
+   MTL variants of ML-DSA [FIPS204] [I-D.kaizer-dnsop-ml-dsa-mtl-dnssec]
+   were not measured.
+
+6.  Results
+
+   In all 120 passes, every one of the 1000 stub queries was answered
+   with AD set.  There were no SERVFAIL responses, no timeouts, and no
+   packets dropped by the capture.
+
+
+
+
+
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                  [Page 9]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   For the classical and slh-dsa scenarios, the upstream byte, query,
+   and truncation counts were identical in all trials with the same UDP
+   limit, under both network profiles.  The scenarios with MTL varied
+   slightly from trial to trial, because Unbound did not always send the
+   same number of full-signature queries.
+
+6.1.  Cold Pass, WAN, UDP Limit 1232
+
+   Table 3 is the main comparison.  The column "Sum" is the summed
+   client latency; "p95" and "Median" refer to the latency of a single
+   query (Section 4.4).
+
+   +===========+============+==========+=====+=======+=======+========+
+   | Scenario  |   Upstream | Upstream |  TC |   Sum |   p95 | Median |
+   |           |      bytes |  queries |     |   (s) |  (ms) |   (ms) |
+   +===========+============+==========+=====+=======+=======+========+
+   | ecdsa     |    347,939 |      589 |  35 | 33.76 | 106.1 |   3.58 |
+   +-----------+------------+----------+-----+-------+-------+--------+
+   | ed25519   |    347,760 |      589 |  35 | 33.83 | 106.6 |   3.60 |
+   +-----------+------------+----------+-----+-------+-------+--------+
+   | mtl       |    767,566 |      701 | 114 | 38.63 | 106.9 |   3.62 |
+   +-----------+------------+----------+-----+-------+-------+--------+
+   | mixed-mtl |    717,486 |      692 | 108 | 38.59 | 106.8 |   3.65 |
+   +-----------+------------+----------+-----+-------+-------+--------+
+   | slh-dsa   | 12,184,600 |    1,108 | 554 | 63.31 | 212.3 |   3.63 |
+   +-----------+------------+----------+-----+-------+-------+--------+
+
+     Table 3: Cold Pass, WAN, UDP Limit 1232 (Median of Three Trials)
+
+   Upstream bytes ranged from 767,566 to 776,010 for mtl and from
+   717,486 to 743,080 for mixed-mtl.
+
+   Observations:
+
+   *  Direct SLH-DSA moved 35.0 times as many upstream bytes as ECDSA
+      and 15.9 times as many as MTL.  All 554 of its UDP queries were
+      truncated and repeated over TCP.  Its summed client latency was
+      1.9 times that of ECDSA.
+
+   *  MTL moved 2.2 times as many upstream bytes as ECDSA, and its
+      summed client latency was 14% higher.  It was much closer to the
+      classical algorithms than to direct SLH-DSA.
+
+   *  Of the 114 truncations in the mtl scenario, 23 were responses to
+      full-signature queries.  The other 91 were condensed responses
+      that did not fit in 1232 bytes.
+
+
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                 [Page 10]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   *  The mixed-mtl scenario moved 6.5% fewer upstream bytes than mtl.
+      The difference is small because 93% of the upstream bytes in the
+      mtl scenario were exchanged with the SLD servers, which use MTL
+      mode in both scenarios.
+
+   *  The median client latency was about 3.6 ms for every algorithm,
+      because more than half of the queries were repeats that Unbound
+      answered from its cache.  The median therefore says nothing about
+      signature size.  The p95 separated only direct SLH-DSA (212.3 ms)
+      from the rest (106.1 to 106.9 ms).
+
+6.2.  Warm Pass
+
+   In the warm pass, Unbound sent no upstream queries in any scenario.
+   With the wan profile and a UDP limit of 1232 bytes, the median client
+   latency was 2.87 ms for ecdsa, 2.89 ms for ed25519, 2.91 ms for slh-
+   dsa, 2.95 ms for mtl, and 2.91 ms for mixed-mtl.  The p95 was between
+   7.9 ms and 8.0 ms in all five.
+
+   The warm pass does not distinguish the algorithms.  In this workload,
+   they differ only in the cost of filling an empty cache.
+
+6.3.  UDP Limit 4096 and the LAN Profile
+
+   Table 4 shows the same comparison with the larger UDP limit.
+
+   +===========+============+==========+=====+=======+=======+========+
+   | Scenario  |   Upstream | Upstream |  TC |   Sum |   p95 | Median |
+   |           |      bytes |  queries |     |   (s) |  (ms) |   (ms) |
+   +===========+============+==========+=====+=======+=======+========+
+   | ecdsa     |    335,641 |      554 |   0 | 31.93 | 106.5 |   3.66 |
+   +-----------+------------+----------+-----+-------+-------+--------+
+   | ed25519   |    335,462 |      554 |   0 | 31.98 | 106.5 |   3.61 |
+   +-----------+------------+----------+-----+-------+-------+--------+
+   | mtl       |    685,475 |      608 |  22 | 34.04 | 106.6 |   3.70 |
+   +-----------+------------+----------+-----+-------+-------+--------+
+   | mixed-mtl |    677,901 |      609 |  21 | 33.96 | 106.4 |   3.63 |
+   +-----------+------------+----------+-----+-------+-------+--------+
+   | slh-dsa   | 12,184,600 |    1,108 | 554 | 63.31 | 212.2 |   3.62 |
+   +-----------+------------+----------+-----+-------+-------+--------+
+
+     Table 4: Cold Pass, WAN, UDP Limit 4096 (Median of Three Trials)
+
+   A UDP limit of 4096 bytes removed all truncations in the classical
+   scenarios.  In the mtl scenario it reduced them from 114 to 22.  In
+   every trial, the remaining truncations were exactly the responses to
+   full-signature queries.  All condensed responses fit; the largest was
+   2322 bytes.
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                 [Page 11]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   For direct SLH-DSA, the larger limit changed nothing: upstream bytes,
+   queries, and truncations were the same as at 1232 bytes.  The
+   captures show why.  Every response contained at least one 7856-byte
+   signature, and the complete responses, received over TCP, were
+   between 7961 and 31,940 bytes long.  None of them fits in a 4096-byte
+   UDP payload.
+
+   The larger limit relies on UDP responses that can exceed a 1500-byte
+   link MTU and then need IP fragmentation.  The lab has no packet loss
+   or fragment filtering.  The Internet has both, so this result is not
+   a recommendation to use a limit of 4096 bytes.
+
+   With the lan profile, the classical and slh-dsa scenarios had the
+   same upstream byte, query, and truncation counts as with wan, and the
+   MTL scenarios differed only by trial-to-trial variation of the kind
+   described above.  The summed latency of a cold pass was between 0.48
+   and 0.88 seconds (medians).  At that scale, the variation between
+   trials is as large as the differences between algorithms, so the lan
+   profile shows no latency effect.
+
+6.4.  What the Results Support
+
+   The measurements support this statement: when servers send condensed
+   MTL signatures by default, a validating resolver with empty caches
+   can authenticate a 1000-query workload over a multi-zone hierarchy
+   with far fewer upstream bytes than with direct SLH-DSA, and with
+   about twice as many as with ECDSA or Ed25519.
+
+   They do not show readiness for deployment on the Internet, safety
+   during key rollover, or the behavior of designs that always send full
+   signatures.
+
+7.  Interoperability Findings
+
+7.1.  DS Validation with Separate KSK and ZSK
+
+   With the pinned Unbound build, a child zone can fail to validate when
+   its parent signs in MTL mode with a separate KSK and ZSK.  This
+   section describes the cause in the source code, a test that shows the
+   effect, and the conditions under which the resolver recovers.
+
+7.1.1.  Cause
+
+   The following describes src/validator/validator.c in mtl-mode-unbound
+   [VERISIGN-UNBOUND] at commit
+   fab43ad682301633fa119158ecd22924f042cb26:
+
+
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                 [Page 12]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   1.  Unbound validates the parent's DNSKEY RRset, which is signed by
+       the KSK, and caches the KSK's ladder.  The ZSK has its own
+       ladder, which may not be in the cache.
+
+   2.  The child's DS RRset carries a condensed signature made by the
+       ZSK.  Without the ZSK's ladder, verification returns
+       sec_status_extend, which means that a full signature is needed.
+
+   3.  For ordinary answers and for DNSKEY RRsets, Unbound then calls
+       request_updated_ladder(), which repeats the query with EDNS
+       option 65050.  The function that handles DS responses,
+       ds_response_to_ke(), does not.  It treats every result other than
+       sec_status_secure as bogus.
+
+7.1.2.  Observed Effect
+
+   The effect was tested on 3 December 2026 with container images built
+   from the commits in Appendix A.  The test hierarchy had a root, one
+   TLD (test.), and two second-level zones.  After each restart of
+   Unbound, six queries were sent in a fixed order: the DNSKEY RRset of
+   the root, the DNSKEY RRset of test., and, for each second-level zone,
+   one existing and one nonexistent name.  Table 5 shows how many of the
+   six answers were validated.  The test was repeated three times, with
+   the same result each time.
+
+                     +==========+=====+=============+
+                     | Scenario | CSK | KSK and ZSK |
+                     +==========+=====+=============+
+                     | ecdsa    |   6 |           6 |
+                     +----------+-----+-------------+
+                     | slh-dsa  |   6 |           6 |
+                     +----------+-----+-------------+
+                     | mtl      |   6 |           1 |
+                     +----------+-----+-------------+
+
+                        Table 5: Validated Answers
+                        out of Six, by Key Scheme
+
+   In the failing case, only the DNSKEY RRset of the root validated.
+   All five later queries ended in SERVFAIL.  Unbound logged that the DS
+   RRset of test. did not verify for lack of a ladder, retried, and then
+   marked the key of test. as invalid.  That affects every name below
+   test., not only the query that met the failure.
+
+
+
+
+
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                 [Page 13]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+7.1.3.  Conditions for Recovery
+
+   The failure depends on the order of queries.  When Unbound asks for a
+   full signature, it sets a flag (full_edns) on the query it is working
+   on, and the code never clears that flag.  Every further lookup that
+   is started for the same query then carries option 65050, including a
+   retried DS lookup.  If the resolver needs a full signature for a
+   DNSKEY RRset while it works on one stub query, a DS lookup retried
+   for that same query returns a full signature, and validation
+   succeeds.  In the test above, an earlier query had already validated
+   the root's DNSKEY RRset, so the flag was not set.
+
+   The same effect hides the defect under load.  The full hierarchy and
+   workload of this document were run once with separate KSKs and ZSKs,
+   for the mtl scenario at a UDP limit of 1232 bytes.  Unbound logged
+   failed DS verifications but recovered from them, and 998 of the 1000
+   queries validated in each of the four passes (lan and wan, cold and
+   warm).  The other two queries were the same in every pass.  Both were
+   for nonexistent names, and Unbound logged a different reason for them
+   in the cold passes: "max validation suspends reached, too many RRSIG
+   validations".  That second failure was not investigated.  Both
+   queries validated in the CSK run.
+
+   A test that only replays a workload on an empty cache can therefore
+   miss the defect.
+
+7.1.4.  Workaround and Scope
+
+   All results in Section 6 use one CSK per zone.  The ladder obtained
+   with the DNSKEY RRset then also covers the signatures on DS RRsets.
+
+   The finding is a defect in one reference resolver.  It does not mean
+   that the protocol forbids separate KSKs and ZSKs.
+
+   At the later commit 15e5744506651150a16ecdf7cb9e384437e44065 (14
+   November 2026), src/validator/validator.c is unchanged, so
+   ds_response_to_ke() still treats sec_status_extend as bogus.  The
+   rest of the ladder handling has changed: the validator still sets the
+   full_edns flag, but no code reads it any more, and the option code
+   65050 is now used for SigTag (Section 7.2).  It was not tested, and
+   no claim is made about its behavior.
+
+7.2.  Condensed by Default, Always Full, and SigTag
+
+   Three published designs differ in when a server sends a full
+   signature:
+
+
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                 [Page 14]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   1.  [I-D.fregly-dnsop-slh-dsa-mtl-dnssec] (revision -06): signatures
+       are condensed unless the query carries the mtl-mode-full option.
+       The results in Section 6 apply to this design only.
+
+   2.  [I-D.kaizer-dnsop-ml-dsa-mtl-dnssec] (revision -05): signatures
+       are always full.  The draft defines a single MTL-Type, "full"
+       (0x01), and requires its use.  Revision -01 removed the EDNS(0)
+       option, and revision -05 keeps that choice.  Larger cold-cache
+       transfers than those measured here are to be expected with this
+       design, but this lab has not measured them.
+
+   3.  [I-D.hdong-dnsop-ml-dsa-mtl-dnssec-sigtag-ext] (revision -01): an
+       extension of the second design.  With an EDNS(0) option called
+       SigTag, a client tells the server which ladder it already knows.
+       The server can then omit the signed ladder and send a condensed
+       signature.
+
+   The Unbound commit used in this lab contains no SigTag support.  The
+   later commit named in Section 7.1.4 adds it, according to its commit
+   message and source code.  This lab has not tested it.
+
+7.3.  Duplicate Full-Signature Queries for the Root DNSKEY
+
+   In each of the twelve cold passes of the mtl scenario, Unbound sent
+   two full-signature queries for the root DNSKEY RRset less than 0.4 ms
+   apart.  Both were truncated, and both were repeated over TCP.  The
+   two TCP responses carried the same full signature, so one of them was
+   redundant.
+
+   With eleven zones, the mtl scenario sent between 21 and 24 full-
+   signature queries over UDP in a cold pass.  In these static zones,
+   with one key and one ladder each, a single successful full-signature
+   query per zone should be enough.  Because a full signature in this
+   run is more than 8000 bytes long, avoiding redundant queries could
+   lower the MTL byte counts in Section 6.
+
+   This is an observation, offered as input to resolver tuning.  The
+   cause was not established.
+
+8.  Relation to Existing Drafts
+
+   *  [I-D.fregly-dnsop-slh-dsa-mtl-dnssec] defines the protocol
+      behavior that the measured stack implements, including condensed
+      and full signatures.  It has expired and is cited because the
+      stack implements it.
+
+   *  [I-D.harvey-cfrg-mtl-mode] defines the underlying MTL mode
+      construction.  It has also expired.
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                 [Page 15]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   *  [I-D.kaizer-dnsop-ml-dsa-mtl-dnssec] applies MTL mode to ML-DSA
+      and always sends full signatures.  It was not measured.
+
+   *  [I-D.hdong-dnsop-ml-dsa-mtl-dnssec-sigtag-ext] adds a way to send
+      condensed signatures to clients that already hold the ladder.  It
+      was not measured.
+
+   This document defines no new cryptographic primitive and no new DNS
+   wire format.  It reports measurements and operational experience for
+   readers who are evaluating MTL mode for DNSSEC.
+
+9.  Security Considerations
+
+   The security of DNSSEC depends on the algorithms and protocols cited
+   above.  The byte counts and latencies in this document say nothing
+   about the cryptographic strength of ECDSA, Ed25519, SLH-DSA, or MTL
+   mode.
+
+   The following points apply to this work:
+
+   *  The measured stack uses a pre-standard form of SLH-DSA
+      (Section 3.2).  It is suitable for measurement, not for protecting
+      real zones.
+
+   *  A CSK changes the impact of a key compromise compared with a
+      separate KSK and ZSK.  It is used here to make the comparison
+      possible and is not a deployment recommendation.
+
+   *  The option code 65050 and the algorithm numbers 130 and 246 are
+      experimental values of one software stack.  The meaning of 65050
+      has already changed between two versions of that stack
+      (Section 7.1.4).  Interoperable deployments would need assigned
+      code points.
+
+   *  Constant delays and static zones can hide failures that matter on
+      the Internet, such as packet loss, middleboxes that filter EDNS or
+      fragments, and errors during key rollover.
+
+   *  A resolver that treats a missing ladder as a bogus signature
+      (Section 7.1) turns a recoverable condition into a loss of
+      availability for names below the affected zone.  To an operator,
+      the SERVFAIL responses can look like an outage or an attack.
+
+10.  IANA Considerations
+
+   This document has no IANA actions.
+
+11.  Informative References
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                 [Page 16]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   [CIPHEROPS]
+              AIORI Hackathon team A3-PS036-TC161 (CipherOps),
+              "A3-PS036-TC161",
+              <https://github.com/aiori-hackathon/A3-PS036-TC161>.
+
+   [FIPS204]  NIST, "Module-Lattice-Based Digital Signature Standard",
+              NIST FIPS 204, DOI 10.6028/NIST.FIPS.204, 13 August 2024,
+              <https://csrc.nist.gov/pubs/fips/204/final>.
+
+   [FIPS205]  NIST, "Stateless Hash-Based Digital Signature Standard",
+              NIST FIPS 205, DOI 10.6028/NIST.FIPS.205, 13 August 2024,
+              <https://csrc.nist.gov/pubs/fips/205/final>.
+
+   [I-D.fregly-dnsop-slh-dsa-mtl-dnssec]
+              Fregly, A., Harvey, J., Kaliski, B., and D. Wessels,
+              "Stateless Hash-Based Signatures in Merkle Tree Ladder
+              Mode (SLH-DSA-MTL) for DNSSEC", Work in Progress,
+              Internet-Draft, draft-fregly-dnsop-slh-dsa-mtl-dnssec-06,
+              30 March 2026, <https://datatracker.ietf.org/doc/html/
+              draft-fregly-dnsop-slh-dsa-mtl-dnssec-06>.
+
+   [I-D.harvey-cfrg-mtl-mode]
+              Harvey, J., Kaliski, B., Fregly, A., Sheth, S., and D.
+              McVicker, "Merkle Tree Ladder (MTL) Mode Signatures", Work
+              in Progress, Internet-Draft, draft-harvey-cfrg-mtl-mode-
+              09, 24 March 2026, <https://datatracker.ietf.org/doc/html/
+              draft-harvey-cfrg-mtl-mode-09>.
+
+   [I-D.hdong-dnsop-ml-dsa-mtl-dnssec-sigtag-ext]
+              Dong, H., Kaizer, A., Harvey, J., Kaliski, B., and S.
+              Sheth, "Module-Lattice-Based Signatures with Merkle Tree
+              Ladders (ML-DSA-MTL) for DNSSEC with SigTag Extension",
+              Work in Progress, Internet-Draft, draft-hdong-dnsop-ml-
+              dsa-mtl-dnssec-sigtag-ext-01, 27 October 2026,
+              <https://datatracker.ietf.org/doc/html/draft-hdong-dnsop-
+              ml-dsa-mtl-dnssec-sigtag-ext-01>.
+
+   [I-D.kaizer-dnsop-ml-dsa-mtl-dnssec]
+              Kaizer, A., Harvey, J., Kaliski, B., and S. Sheth,
+              "Module-Lattice-Based Signatures with Merkle Tree Ladders
+              (ML-DSA-MTL) for DNSSEC", Work in Progress, Internet-
+              Draft, draft-kaizer-dnsop-ml-dsa-mtl-dnssec-05, 19
+              November 2026, <https://datatracker.ietf.org/doc/html/
+              draft-kaizer-dnsop-ml-dsa-mtl-dnssec-05>.
+
+   [LIBOQS]   Open Quantum Safe, "liboqs",
+              <https://github.com/open-quantum-safe/liboqs>.
+
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                 [Page 17]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   [RFC4033]  Arends, R., Austein, R., Larson, M., Massey, D., and S.
+              Rose, "DNS Security Introduction and Requirements",
+              RFC 4033, DOI 10.17487/RFC4033, March 2005,
+              <https://www.rfc-editor.org/info/rfc4033>.
+
+   [RFC4034]  Arends, R., Austein, R., Larson, M., Massey, D., and S.
+              Rose, "Resource Records for the DNS Security Extensions",
+              RFC 4034, DOI 10.17487/RFC4034, March 2005,
+              <https://www.rfc-editor.org/info/rfc4034>.
+
+   [RFC4035]  Arends, R., Austein, R., Larson, M., Massey, D., and S.
+              Rose, "Protocol Modifications for the DNS Security
+              Extensions", RFC 4035, DOI 10.17487/RFC4035, March 2005,
+              <https://www.rfc-editor.org/info/rfc4035>.
+
+   [RFC5155]  Laurie, B., Sisson, G., Arends, R., and D. Blacka, "DNS
+              Security (DNSSEC) Hashed Authenticated Denial of
+              Existence", RFC 5155, DOI 10.17487/RFC5155, March 2008,
+              <https://www.rfc-editor.org/info/rfc5155>.
+
+   [RFC6891]  Damas, J., Graff, M., and P. Vixie, "Extension Mechanisms
+              for DNS (EDNS(0))", STD 75, RFC 6891,
+              DOI 10.17487/RFC6891, April 2013,
+              <https://www.rfc-editor.org/info/rfc6891>.
+
+   [RFC9276]  Hardaker, W. and V. Dukhovni, "Guidance for NSEC3
+              Parameter Settings", BCP 236, RFC 9276,
+              DOI 10.17487/RFC9276, August 2022,
+              <https://www.rfc-editor.org/info/rfc9276>.
+
+   [VERISIGN-LDNS]
+              Verisign, "mtl-mode-ldns",
+              <https://github.com/Verisign/mtl-mode-ldns>.
+
+   [VERISIGN-MTL]
+              Verisign, "MTL library",
+              <https://github.com/verisign/MTL>.
+
+   [VERISIGN-NSD]
+              Verisign, "mtl-mode-nsd",
+              <https://github.com/Verisign/mtl-mode-nsd>.
+
+   [VERISIGN-UNBOUND]
+              Verisign, "mtl-mode-unbound",
+              <https://github.com/Verisign/mtl-mode-unbound>.
+
+
+
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                 [Page 18]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+Appendix A.  Software Versions
+
+      +==================+==========================================+
+      | Component        | Version                                  |
+      +==================+==========================================+
+      | liboqs           | tag 0.14.0                               |
+      +------------------+------------------------------------------+
+      | MTL library      | 93b05ef73dab53b953cc4e262401a2ce9bc9e431 |
+      +------------------+------------------------------------------+
+      | mtl-mode-ldns    | 64906672ae0d80ae03933240daab27e19ceccf70 |
+      +------------------+------------------------------------------+
+      | mtl-mode-nsd     | 09ebb4e551b5029f7ddf7e381b7bb8a966fa1320 |
+      +------------------+------------------------------------------+
+      | mtl-mode-unbound | fab43ad682301633fa119158ecd22924f042cb26 |
+      +------------------+------------------------------------------+
+      | Docker Engine    | 29.7.2 (Docker Desktop)                  |
+      +------------------+------------------------------------------+
+      | Linux kernel     | 6.18.33.2-microsoft-standard-WSL2        |
+      +------------------+------------------------------------------+
+
+             Table 6: Component Versions of Run 20261014-142918
+
+   The values in Table 6 are recorded in the run's run.json file.  The
+   MTL library commit is version 1.2.0.  NSD was configured with --
+   enable-draft-mtl, which enables the mtl-mode-full option.  The test
+   in Section 7.1.2 used the same component versions with Docker Engine
+   29.9.3.
+
+Appendix B.  Result Files
+
+   The following paths are relative to the docs/internet-draft/
+   directory of the [CIPHEROPS] repository.
+
+   Files of the run reported in Section 6, in artifacts/run-
+   20261014-142918/:
+
+   run.json:  Configuration, component versions, image identifiers, and
+      a SHA-256 digest of every signed zone file.
+
+   summary.csv:  Median of the three trials for every combination.  It
+      is the source of Table 3 and Table 4.
+
+   passes.csv:  One row for each of the 120 passes.  It is the source of
+      ranges, validation counts, and capture drops.
+
+   hops.csv:  Bytes, queries, and truncations per hop.
+
+   workload.csv:  The 1000 stub queries.
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                 [Page 19]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   capture_check.csv:  Upstream totals recomputed from the packet
+      captures of the 60 cold passes.  All agree with passes.csv.
+
+   response_sizes.csv:  Response and signature sizes found in the same
+      captures.
+
+   full_requests.csv:  The full-signature queries to the root described
+      in Section 7.3.
+
+   lab-source/:  The lab code, configuration, and container build files
+      used for the run.
+
+   Files of the key scheme tests in Section 7.1, in artifacts/ksk-zsk-
+   check/:
+
+   ordered-queries/:  Output of the three repetitions and the Unbound
+      logs.  It is the source of Table 5.
+
+   full-workload/:  Results of the full workload with separate KSKs and
+      ZSKs, the failed queries, and an extract of the Unbound log.
+
+   The directory tools/ holds analyse_captures.py, which produced the
+   three files derived from the captures, and check_numbers.py, which
+   compares the figures in this document with the result files.
+
+   The packet captures of the run are not in the repository because of
+   their size.  The file capture_sha256.txt lists their SHA-256 digests.
+
+Acknowledgments
+
+   This work was done as part of the AIORI Hackathon by team
+   A3-PS036-TC161 (CipherOps).  It relies on Verisign's publicly
+   available MTL-mode reference implementations and on the Open Quantum
+   Safe liboqs project.  The authors thank Indu Radhakrishnan of PES
+   University, the team's faculty mentor.  Thanks also to the reviewers
+   and mentors of the hackathon for discussions about condensed and full
+   signatures and about ladder caching.
+
+Authors' Addresses
+
+   Akash Joshi
+   PES University
+   Bengaluru
+   India
+   Email: akashjoshi2023@gmail.com
+
+
+
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                 [Page 20]
+
+Internet-Draft         MTL DNSSEC Multi-Zone Bench         December 2026
+
+
+   Anitha Natarajan
+   PES University
+   Bengaluru
+   India
+   Email: anithapriyanatarajan@gmail.com
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Joshi & Natarajan          Expires 8 June 2027                 [Page 21]

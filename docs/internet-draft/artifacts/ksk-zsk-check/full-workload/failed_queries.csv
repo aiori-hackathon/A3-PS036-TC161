@@ -1,0 +1,9 @@
+scenario,udp_limit,profile,trial,pass,seq,zone,kind,qname,qtype,record_class,t,transport,query_bytes,response_bytes,tcp_query_bytes,tcp_response_bytes,tc,timeout,rcode,ad,answers,latency_ms
+mtl,1232,lan,0,cold,7,zone05.lab.,nxdomain,nx666d41c99f8b.zone05.lab.,A,nx,0.112680435180664,udp,54,54,0,0,False,False,SERVFAIL,False,0,31.84289899996884
+mtl,1232,lan,0,cold,12,zone06.test.,nxdomain,nxc0e7bfa1b9d0.zone06.test.,A,nx,0.1749370098114013,udp,55,55,0,0,False,False,SERVFAIL,False,0,32.090871999969295
+mtl,1232,lan,0,warm,7,zone05.lab.,nxdomain,nx666d41c99f8b.zone05.lab.,A,nx,0.0154774188995361,udp,54,54,0,0,False,False,SERVFAIL,False,0,5.114970000022368
+mtl,1232,lan,0,warm,12,zone06.test.,nxdomain,nxc0e7bfa1b9d0.zone06.test.,A,nx,0.0260572433471679,udp,55,55,0,0,False,False,SERVFAIL,False,0,2.8941060000420293
+mtl,1232,wan,0,cold,7,zone05.lab.,nxdomain,nx666d41c99f8b.zone05.lab.,A,nx,8.428602695465088,udp,54,0,0,0,False,True,TIMEOUT,False,0,5005.5628520000255
+mtl,1232,wan,0,cold,12,zone06.test.,nxdomain,nxc0e7bfa1b9d0.zone06.test.,A,nx,11.78690242767334,udp,55,55,0,0,False,False,SERVFAIL,False,0,1871.5997559999664
+mtl,1232,wan,0,warm,7,zone05.lab.,nxdomain,nx666d41c99f8b.zone05.lab.,A,nx,0.7541272640228271,udp,54,54,0,0,False,False,SERVFAIL,False,0,616.2136859999805
+mtl,1232,wan,0,warm,12,zone06.test.,nxdomain,nxc0e7bfa1b9d0.zone06.test.,A,nx,1.04132080078125,udp,55,55,0,0,False,False,SERVFAIL,False,0,260.1223199999936
