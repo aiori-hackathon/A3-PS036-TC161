@@ -1,0 +1,16 @@
+# Verisign's newest code, on trial beside the default lab.
+id: ietf127
+title: Verisign · Newest code (Nov 2026)
+status: experimental
+presentation: false
+stack: ietf127
+auth_backend: nsd
+resolver_backend: unbound
+signer_backend: ldns
+algorithms: [mtl, slh-dsa, ml-dsa-mtl, ml-dsa, ecdsa, ed25519, rsa, mixed-mtl]
+draft: draft-hdong-dnsop-ml-dsa-mtl-dnssec-sigtag-ext
+peer: "Verisign mtl-mode NSD + Unbound, main branch of 14 November 2026"
+blurb: >
+  The resolver lists the ladders it already has, and the server sends a condensed
+  signature only when the resolver can check it. FIPS 205 SLH-DSA everywhere.
+  Its DNSSEC algorithm numbers are new, so zones must be signed again for it.
