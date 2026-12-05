@@ -530,8 +530,12 @@ _FIT_SCRIPT = """<script>
   const s = doc.createElement("script");
   s.id = "co-fit";
   // It also looks every second, because a window moved to another screen does not always report a resize.
-  s.textContent = "(function(){var W=1536,H=864,d=document.documentElement;function fit(){var z=Math.min(innerWidth/W,innerHeight/H),"
-    + "v=z>1.01?String(Math.round(z*1000)/1000):'';if(d.style.zoom!==v)d.style.zoom=v;}"
+  // The scrolling area is sized in screen heights, which the zoom would enlarge too: it is divided back, or its lower part
+  // would sit below the window, out of reach.
+  s.textContent = "(function(){var W=1536,H=864,d=document.documentElement,c=document.createElement('style');c.id='co-fit-css';"
+    + "document.head.appendChild(c);function fit(){var z=Math.min(innerWidth/W,innerHeight/H),"
+    + "v=z>1.01?String(Math.round(z*1000)/1000):'';if(d.style.zoom===v)return;d.style.zoom=v;"
+    + "c.textContent=v?'[data-testid=stMain]{height:calc(100dvh / '+v+') !important;max-height:calc(100dvh / '+v+') !important}':'';}"
     + "addEventListener('resize',fit);setInterval(fit,1000);fit();})();";
   doc.head.appendChild(s);
 })();
@@ -632,6 +636,10 @@ def _sidebar_brand(mode: str) -> None:
         st.sidebar.button("← Home", on_click=_go, args=("home",), key="sb_home", width="stretch")
     st.sidebar.toggle("Help text", value=True, key="show_help",
                       help="Show the explanations next to each control.")
+    from live_lab import bot  # noqa: PLC0415  (only for the switch below)
+    if bot.enabled():
+        st.sidebar.toggle("Chitti speaks up", value=True, key="co_bot_speaks",
+                          help="When off, Chitti stays quiet until you click it. It still answers your questions.")
     if chrome_bar is not None:
         chrome_bar()  # optional; About + maximize normally live in the header band
     st.sidebar.markdown("---")

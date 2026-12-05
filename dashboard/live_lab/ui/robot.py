@@ -324,8 +324,9 @@ def _chat(mode: str, lab: lab_guide.State | None = None) -> None:
     _state(state, "sleeping" if busy else "idle")
     st.button("Open or close the helper robot", key="co_bot_toggle", on_click=_set_open,
               args=(not ss.get("co_bot_open"),))
-    note = None if busy else _lab_note(mode, lab)
-    wrong, wrong_key = ("", "") if busy else _trouble()
+    quiet = busy or not ss.get("co_bot_speaks", True)  # muted in the sidebar: speak only when asked
+    note = None if quiet else _lab_note(mode, lab)
+    wrong, wrong_key = ("", "") if quiet else _trouble()
     if not ss.get("co_bot_open"):
         if wrong:
             _offer_to_look(wrong, wrong_key)
