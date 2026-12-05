@@ -11,8 +11,9 @@ from pathlib import Path
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+import yaml
 
-from live_lab import compare, driver, image_job, lab_guide, prepare_job, prepare_story
+from live_lab import compare, driver, image_job, lab_guide, prepare_job, prepare_story, topology_view
 from live_lab import glossary as gl
 from live_lab import suite as suite_mod
 from live_lab.ui.common import (
@@ -410,6 +411,14 @@ def setup_overview(h: driver.LabHandle, stt: dict) -> None:
                 st.rerun()
 
     s = lab_state(h, stt)
+    with st.expander("How this lab maps to real-world DNS"):
+        try:
+            html = topology_view.render(h, s, error=str(stt.get("error") or stt.get("docker_problem") or ""))
+        except (OSError, yaml.YAMLError, KeyError, TypeError) as e:
+            st.warning(f"Cannot read the lab topology: {e}")
+        else:
+            _embed_html(html, height="content")
+
     c = st.columns(4)
     c[0].metric("Images ready", f"{sum(imgs.values())} of {len(imgs) or 3}")
     c[1].metric("Algorithms signed", len(s.signed), help="Signed for this zone size, among the ones ticked on the left.")
@@ -422,7 +431,8 @@ def setup_overview(h: driver.LabHandle, stt: dict) -> None:
         say = st.warning if note.kind in ("outdated", "partly", "docker_off") else st.markdown
         say(f"**{note.title}.** {note.before}".strip())
         if s.containers:
-            _container_table(s)
+            with st.expander("Container details"):
+                _container_table(s)
         if note.after:
             st.markdown(note.after)
         if note.kind == "running":

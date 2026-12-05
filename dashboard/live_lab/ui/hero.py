@@ -47,8 +47,4 @@ def available() -> bool:
 
 def render(height: int = HEIGHT) -> None:
     html = _page(ASSET.stat().st_mtime)
-    if hasattr(st, "iframe"):
-        st.iframe(html, height=height, alt="Dots that gather into the lab's ideas, one after another")
-    else:  # older Streamlit
-        import streamlit.components.v1 as components
-        components.html(html, height=height)
+    st.iframe(html, height=height, alt="Dots that gather into the lab's ideas, one after another")

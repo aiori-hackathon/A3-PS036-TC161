@@ -11,7 +11,7 @@ import streamlit as st
 from live_lab import compare_hub, driver, image_job, images, offline_job, minimal
 from live_lab import glossary as gl
 from live_lab import suite as suite_mod
-from live_lab.ui.common import ROOT, _go, _store, activity, box, cfg, load_strip, sb
+from live_lab.ui.common import ROOT, _embed_html, _go, _store, activity, box, cfg, load_strip, sb
 from live_lab.ui.compare_page import _cmp_offline_run
 from live_lab.ui.setup import _image_rows
 
@@ -111,6 +111,9 @@ def _finish_offline_job() -> None:
 
 def benchmark_offline_run() -> None:
     _finish_offline_job()
+    with st.expander("How offline code maps to DNS operations"):
+        html = (ROOT / "dashboard" / "live_lab" / "assets" / "offline_operations.html").read_text(encoding="utf-8")
+        _embed_html(html, height="content")
     if offline_job.is_running():
         _offline_running(offline_job.status())
         return
