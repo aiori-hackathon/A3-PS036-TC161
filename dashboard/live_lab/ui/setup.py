@@ -18,6 +18,7 @@ import streamlit as st
 
 from live_lab import driver, image_job, images, minimal
 from live_lab import suite as suite_mod
+from live_lab.ui import common
 from live_lab.ui.activity import activity_tab
 from live_lab.ui.common import (
     _chip, _go, _log_chunks, _page_header, _sidebar_brand, activity, box, cfg, sb,
@@ -82,8 +83,17 @@ def sidebar_setup(h: driver.LabHandle, stt: dict) -> None:
     if cfg("image_mode", SOURCES[0]) == SOURCES[1]:
         sb(st.sidebar.text_input, "registry", images.DEFAULT_REGISTRY, "Registry", placeholder="ghcr.io/org/benchmark",
            help=_REGISTRY_HELP)
-    sb(st.sidebar.selectbox, "stack", driver.DEFAULT_STACK, "Lab version", options=driver.list_stacks(),
-       format_func=driver.stack_label, help=_VERSION_HELP)
+    _version_select(st.sidebar.selectbox)
+
+
+def _version_changed() -> None:
+    common._store()["stack"] = st.session_state.w_stack
+
+
+def _version_select(fn, **kw) -> str:
+    """The lab version list. A change counts from the start of the next run, so a quick click on Sign zones uses it too."""
+    return sb(fn, "stack", driver.DEFAULT_STACK, "Lab version", options=driver.list_stacks(),
+              format_func=driver.stack_label, help=_VERSION_HELP, on_change=_version_changed, **kw)
 
 
 _SOURCE_HELP = ("Build compiles everything on this node (tens of minutes the first time). Pull downloads images "
@@ -93,6 +103,7 @@ _REGISTRY_HELP = ("Namespace holding cipherops-bench, cipherops-eco-nsd, -unboun
 _VERSION_HELP = ("Which pinned Verisign image set the simulated lab runs. "
                  "**Condensed MTL**: condensed signatures by default (lab default). "
                  "**Always-full MTL**: every MTL RRSIG is full. "
+                 "**Newest Verisign (Nov 2026)**: the resolver says which ladders it has; works with separate KSK and ZSK. "
                  "The offline benchmark always uses Always-full MTL.")
 
 
@@ -109,7 +120,13 @@ def _get_controls(h: driver.LabHandle, *, mode: str, stack: str, ok: bool, key: 
         _start(h, "pull" if pull else "build", stack, mode, registry)
 
 
-def prerequisite(h: driver.LabHandle, track: str) -> bool:
+def _image_rows(stt: dict, stack: str, mode: str) -> list[images.ImageStatus]:
+    """The images as main() has just read them for this page, so Docker is not asked the same thing twice."""
+    rows = [images.ImageStatus(**r) for r in stt.get("image_rows") or [] if (r["role"] == "bench") == (mode == "offline")]
+    return rows or images.status(stack, mode)
+
+
+def prerequisite(h: driver.LabHandle, track: str, stt: dict) -> bool:
     """The node prerequisite shown above a track: its images are on this node and match the stack profile.
 
     Ready: one line and a Manage popover. Missing: what is missing and the build or pull action, inline.
@@ -118,7 +135,7 @@ def prerequisite(h: driver.LabHandle, track: str) -> bool:
     mode = "offline" if track == "offline" else "simulated"
     if minimal.enabled():  # read-only: what this node has, no version choice and no build or pull
         stack = images.OFFLINE_STACK if track == "offline" else h.stack
-        rows = images.status(stack, mode)
+        rows = _image_rows(stt, stack, mode)
         ok = images.ready(rows)
         with box(f"node_{track}"):
             st.markdown(("✅ **Node ready** · " if ok else "⛔ **Not available on this node** · ")
@@ -132,14 +149,13 @@ def prerequisite(h: driver.LabHandle, track: str) -> bool:
         if track == "simulated":
             version_col, state_col, manage_col = st.columns([3, 7, 2], vertical_alignment="center")
             with version_col:
-                version = sb(st.selectbox, "stack", driver.DEFAULT_STACK, "Lab version", options=driver.list_stacks(),
-                             format_func=driver.stack_label, label_visibility="collapsed", help=_VERSION_HELP)
+                version = _version_select(st.selectbox, label_visibility="collapsed")
             if version != h.stack:
                 st.rerun()  # the lab handle follows the chosen version
         else:
             state_col, manage_col = st.columns([9, 2], vertical_alignment="center")
         stack = images.OFFLINE_STACK if track == "offline" else h.stack
-        rows = images.status(stack, mode)
+        rows = _image_rows(stt, stack, mode)
         ok = images.ready(rows)
         with state_col:
             if ok:
@@ -250,7 +266,7 @@ def _details(offline_rows: list[images.ImageStatus], lab_rows: list[images.Image
             language="bash")
 
 
-def image_step(h: driver.LabHandle) -> None:
+def image_step(h: driver.LabHandle, stt: dict) -> None:
     """The Node images page: both image sets, each with its status and button, then the details.
 
     While a build or pull runs, its progress and log replace the cards.
@@ -258,8 +274,8 @@ def image_step(h: driver.LabHandle) -> None:
     if image_job.is_running():
         _job_body()
         return
-    offline_rows = images.status(images.OFFLINE_STACK, "offline")
-    lab_rows = images.status(h.stack, "simulated")
+    offline_rows = _image_rows(stt, images.OFFLINE_STACK, "offline")
+    lab_rows = _image_rows(stt, h.stack, "simulated")
     busy = bool(suite_mod.running_suite())
     offline = dict(title="Offline benchmark", mode="offline", stack=images.OFFLINE_STACK, rows=offline_rows,
                    stack_note="fixed: needs liboqs's FIPS 205 names",
@@ -284,6 +300,6 @@ def setup_page(h: driver.LabHandle, stt: dict) -> None:
         return
     images_tab, log_tab = st.tabs(["Images", "Activity log"])
     with images_tab:
-        image_step(h)
+        image_step(h, stt)
     with log_tab:
         activity_tab(h)

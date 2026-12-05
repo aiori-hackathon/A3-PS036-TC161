@@ -9,6 +9,7 @@ the same bytes (SLH-DSA signing is randomised, re-signing would not be).
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -44,22 +45,24 @@ def _run(args: list[str], cwd: Path) -> str:
     return p.stdout
 
 
-# Config names that the two ldns branches spell differently (same DNSSEC algorithm number).
-LDNS_NAMES = {"SLH-DSA-SHA2-128s": {"draft06": "SLH_DSA_SHA2_128s", "latest": "SLH_DSA_PURE_SHA2_128S"}}
+# Config names that the ldns versions spell differently: the older spelling, then the FIPS 205 one.
+LDNS_NAMES = {"SLH-DSA-SHA2-128s": ("SLH_DSA_SHA2_128s", "SLH_DSA_PURE_SHA2_128S")}
 
 
-def ldns_name(alg: str, stack: str) -> str:
-    table = LDNS_NAMES.get(alg, {})
-    if stack in table:
-        return table[stack]
-    # PowerDNS auth lanes reuse the draft06 ldns signer pins (same algorithm spellings).
-    if stack.startswith("powerdns-") and "draft06" in table:
-        return table["draft06"]
-    return alg
+@functools.cache
+def _ldns_algorithms() -> frozenset[str]:
+    """The names this image's ldns-keygen knows (it lists them and exits with an error, which is fine here)."""
+    p = subprocess.run(["ldns-keygen", "-a", "list"], capture_output=True, text=True)
+    return frozenset((p.stdout + p.stderr).split())
 
 
-def _keygen(alg: str, origin: str, ksk: bool, cwd: Path, stack: str) -> str:
-    args = ["ldns-keygen", "-a", ldns_name(alg, stack)]
+def ldns_name(alg: str) -> str:
+    """The spelling the installed ldns uses. Asking it, not the stack's name, also works for stacks made in Adoption."""
+    return next((n for n in LDNS_NAMES.get(alg, ()) if n in _ldns_algorithms()), alg)
+
+
+def _keygen(alg: str, origin: str, ksk: bool, cwd: Path) -> str:
+    args = ["ldns-keygen", "-a", ldns_name(alg)]
     if alg.upper().startswith("RSA"):
         args += ["-b", "2048"]
     if ksk:
@@ -99,8 +102,8 @@ def sign_zone(lab: Lab, scenario: str, z: ZoneSpec, child_ds: dict[str, list[str
     unsigned = kdir / f"{z.file_stem}.zone"
     unsigned.write_text(unsigned_text(lab, z, child_ds))
 
-    ksk = _keygen(alg, z.origin, True, kdir, lab.stack)
-    keys = [ksk] if lab.cfg["hierarchy"]["key_scheme"] == "csk" else [ksk, _keygen(alg, z.origin, False, kdir, lab.stack)]
+    ksk = _keygen(alg, z.origin, True, kdir)
+    keys = [ksk] if lab.cfg["hierarchy"]["key_scheme"] == "csk" else [ksk, _keygen(alg, z.origin, False, kdir)]
     signed = out / f"{z.file_stem}.zone.signed"
     t0 = time.perf_counter()
     _run(["ldns-signzone", "-n", "-t", str(sig["nsec3_iterations"]), "-i", str(sig["inception"]),

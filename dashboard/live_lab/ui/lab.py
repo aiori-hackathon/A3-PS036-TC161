@@ -28,7 +28,7 @@ IMAGE_LABELS = {
 }
 
 
-def _finish_prepare_job(h: driver.LabHandle) -> None:
+def _finish_prepare_job(h: driver.LabHandle, slot) -> None:
     """Take over a Prepare job that has just ended: update this session and the Activity log, once.
 
     The worker has already saved the session summary to disk; this adds what only the page can do
@@ -43,7 +43,7 @@ def _finish_prepare_job(h: driver.LabHandle) -> None:
     scen_txt = ", ".join(stt.get("scenarios") or [])
     if state != "done":
         msg = str(stt.get("error") or "Signing did not finish.")[-2000:]
-        st.sidebar.error(msg[:600])
+        slot.error(msg[:600])
         activity("err", "Signing failed", msg, phase="prepare", source="prepare", h=h)
         return
     secs = float(stt.get("wall_s") or 0)
@@ -64,7 +64,7 @@ def _finish_prepare_job(h: driver.LabHandle) -> None:
              f"work: `{summary['work_dir']}`\nzones: `{summary['zones_dir']}`\n"
              f"active: `{summary['active_dir']}`\ncompose: `{summary['compose']}`",
              phase="prepare", source="prepare", h=h, tech=True)
-    st.sidebar.success(f"Done · {secs:.0f}s")
+    slot.success(f"Done · {secs:.0f}s")
 
 
 def sidebar_lab(h: driver.LabHandle, stt: dict) -> None:
@@ -130,15 +130,16 @@ def sidebar_lab(h: driver.LabHandle, stt: dict) -> None:
     if cfg("key_scheme", "csk") == "ksk-zsk" and stack == "draft06" and any(
             s in (sc or []) for s in ("mtl", "ml-dsa-mtl", "mixed-mtl")):
         st.sidebar.warning(
-            f"{driver.stack_label('draft06')} often SERVFAILs under KSK+ZSK (DS/ladder). "
-            f"Prefer Lab version **{driver.stack_label('latest')}** for this check.")
+            f"With separate KSK and ZSK keys, MTL lookups usually fail on **{driver.stack_label('draft06')}** "
+            f"(a known bug in that Verisign version). Choose **CSK (one key)**, or change the lab version to "
+            f"**{driver.stack_label('ietf127')}**, where this works.")
     sb(st.sidebar.number_input, "jobs", 2, "Sign jobs", min_value=1, max_value=8,
        help=gl.tip("parallel_jobs"))
     if not sc:
         st.sidebar.warning("Select at least one algorithm")
     _warn_unvalidated(stack, sc)
 
-    _finish_prepare_job(h)
+    _finish_prepare_job(h, st.sidebar.empty())  # a fixed place: the message goes away on the next run, the buttons below stay
     signing = prepare_job.is_running(h)
     no_images = not r["images"]
     if no_images:
@@ -164,23 +165,32 @@ def sidebar_lab(h: driver.LabHandle, stt: dict) -> None:
     # —— Step 2: start / stop ——
     st.sidebar.markdown(_step_label(2, "Start", "done" if r["running"] else "none"))
     _hint("Start root, TLD, leaf, and resolver containers. Only one lab runs at a time, "
-          "so starting stops any other zone shape.")
+          "so starting stops any other one.")
     can_start = bool(r["prepared"])
     others = stt.get("other_running") or []
     if others and not r["running"]:
-        _hint(f"Containers are still up for {', '.join(others)}. That is a different zone size. "
-              "Sign this size, then Start switches those containers to it. Stop stops them now.")
+        _hint(f"Containers are still up for {', '.join(others)}. That is another zone size or lab version. "
+              "Sign the zones here, then Start replaces those containers. Stop stops them now.")
     elif not can_start:
         _hint("Start stays off until the zones of this size are signed (compose + manifests on disk).")
     b3a, b3b = st.sidebar.columns(2)
-    if b3a.button("Start", key="btn_up", width="stretch", disabled=not can_start or bool(bench_busy or signing or building or no_images)):
+    start = b3a.button("Start", key="btn_up", width="stretch",
+                       disabled=not can_start or bool(bench_busy or signing or building or no_images))
+    stop = b3b.button("Stop", key="btn_down", width="stretch", disabled=bool(bench_busy))
+    working = st.sidebar.empty()
+    st.sidebar.markdown("---")
+    if st.sidebar.button("Refresh", width="stretch", key="sb_refresh_setup"):
+        st.rerun()
+
+    # The work comes after everything is drawn: until it is done, the browser would show the old buttons below the new ones.
+    if start:
         if not h.prepared():
-            st.sidebar.error("Sign the zones first — there is nothing signed to start for this lab.")
+            working.error("Sign the zones first. There is nothing signed to start for this lab.")
             activity("err", "Start blocked", "Lab is not prepared", phase="compose", source="compose", h=h)
         else:
             activity("step", "Starting the lab", f"Image set {driver.stack_label(h.stack)}",
                      phase="compose", source="compose", h=h)
-            with st.spinner("Starting…"):
+            with working, st.spinner("Starting the lab…"):
                 try:
                     log = driver.up(h)
                     st.session_state.last_log = log[-4000:]
@@ -191,22 +201,17 @@ def sidebar_lab(h: driver.LabHandle, stt: dict) -> None:
                 except Exception as e:  # noqa: BLE001
                     msg = str(e)
                     st.session_state.last_start_error = msg[-4000:]
-                    st.sidebar.error(msg[:800])
                     activity("err", "Start failed", msg[-3000:], phase="compose", source="compose", h=h)
             st.rerun()
-    if b3b.button("Stop", key="btn_down", width="stretch", disabled=bool(bench_busy)):
-        with st.spinner("Stopping…"):
+    if stop:
+        with working, st.spinner("Stopping the lab…"):
             try:
                 driver.down(h)
                 st.session_state.pop("last_start_error", None)
                 activity("ok", "Lab stopped", "", phase="compose", source="compose", h=h)
             except Exception as e:  # noqa: BLE001
-                st.sidebar.error(str(e)[:600])
                 activity("err", "Stop failed", str(e)[:2000], phase="compose", source="compose", h=h)
-        st.rerun()
-
-    st.sidebar.markdown("---")
-    if st.sidebar.button("Refresh", width="stretch", key="sb_refresh_setup"):
+                st.toast(f"Stop failed: {str(e)[:300]}", icon="⚠️")
         st.rerun()
 
 
@@ -214,7 +219,7 @@ def sidebar_lab(h: driver.LabHandle, stt: dict) -> None:
 
 def _render_prepare_summary(h: driver.LabHandle) -> None:
     summary = st.session_state.get("prepare_summary")
-    if not summary:
+    if not summary or summary.get("tag") != h.tag:      # nothing yet, or of the version or size shown before
         sess = driver.load_session(h)
         summary = sess.get("prepare_summary")
         if summary:

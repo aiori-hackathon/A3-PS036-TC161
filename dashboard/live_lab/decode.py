@@ -23,6 +23,7 @@ NAMES = {
     "10.53.0.2": "root",
 }
 MTL_FULL = 65050
+MTL_ALGS = (130, 112, 118)        # SLH-DSA-MTL; the ietf127 stack's numbers for SLH-DSA-MTL and ML-DSA-44-MTL
 
 PHASE_LABELS = {
     "client_query": "Client asks Unbound",
@@ -63,7 +64,18 @@ def _role(label: str) -> str:
     return "other"
 
 
-def _describe(wire: bytes) -> dict:
+def _lists_ladders(recs) -> bool:
+    """True for captures of the ietf127 stack. There every upstream query carries option 65050 to list the resolver's
+    ladders, and the servers echo it empty; on the older stacks the option itself asks for a full signature."""
+    echo = struct.pack(">HH", MTL_FULL, 0)
+    for _, ip in recs:
+        body = ip[(ip[0] & 0x0F) * 4:] if len(ip) >= 20 else b""
+        if len(body) > 8 and ip[9] == 17 and body[:2] == struct.pack(">H", 53) and echo in body[8:][-64:]:
+            return True
+    return False
+
+
+def _describe(wire: bytes, asks_full: bool = True) -> dict:
     try:
         m = dns.message.from_wire(wire, ignore_trailing=True)
     except Exception as e:  # noqa: BLE001
@@ -71,7 +83,7 @@ def _describe(wire: bytes) -> dict:
                 "flags": "", "ad": False, "aa": False, "tc": False, "mtl_full": False,
                 "rrsigs": "", "an": 0, "ns": 0, "is_resp": False}
     q = m.question[0] if m.question else None
-    opts = [o.otype for o in (m.options or [])]
+    mtl_full = asks_full and any(o.otype == MTL_FULL for o in (m.options or []))
     sigs = []
     for sec in (m.answer, m.authority):
         for rrset in sec:
@@ -79,8 +91,8 @@ def _describe(wire: bytes) -> dict:
                 continue
             for rd in rrset:
                 kind = ""
-                if rd.algorithm == 130 and rd.signature:
-                    kind = {0: "condensed", 1: "FULL"}.get(rd.signature[0], "?")
+                if rd.algorithm in MTL_ALGS and rd.signature:
+                    kind = {0: "condensed", 1: "FULL", 2: "condensed"}.get(rd.signature[0], "?")
                 sigs.append(
                     f"{dns.rdatatype.to_text(rd.type_covered)} alg{rd.algorithm} "
                     f"{len(rd.signature)}B{('/' + kind) if kind else ''}"
@@ -91,7 +103,7 @@ def _describe(wire: bytes) -> dict:
         summary += f" {q.name} {dns.rdatatype.to_text(q.rdtype)}"
     if is_resp:
         summary += f" {dns.rcode.to_text(m.rcode())}"
-    if MTL_FULL in opts:
+    if mtl_full:
         summary += " [MTL-FULL]"
     if sigs:
         summary += " | " + "; ".join(sigs[:4])
@@ -104,7 +116,7 @@ def _describe(wire: bytes) -> dict:
         "ad": bool(m.flags & dns.flags.AD),
         "aa": bool(m.flags & dns.flags.AA),
         "tc": bool(m.flags & dns.flags.TC),
-        "mtl_full": MTL_FULL in opts,
+        "mtl_full": mtl_full,
         "rrsigs": "; ".join(sigs),
         "an": sum(len(r) for r in m.answer),
         "ns": sum(len(r) for r in m.authority),
@@ -173,6 +185,7 @@ def decode_pcap(path: Path | str) -> pd.DataFrame:
     if not recs:
         return pd.DataFrame()
     t0 = recs[0][0]
+    asks_full = not _lists_ladders(recs)
     streams: dict = {}
     rows = []
     for no, (ts, ip) in enumerate(recs, 1):
@@ -188,7 +201,7 @@ def decode_pcap(path: Path | str) -> pd.DataFrame:
         if ip[9] == 17 and len(body) >= 8:
             ulen = struct.unpack(">H", body[4:6])[0]
             dns_len = max(ulen - 8, 0)
-            info = _describe(body[8:8 + dns_len]) if dns_len >= 4 else {
+            info = _describe(body[8:8 + dns_len], asks_full) if dns_len >= 4 else {
                 "summary": "(short)", "qname": "", "qtype": "", "rcode": "", "flags": "",
                 "ad": False, "aa": False, "tc": False, "mtl_full": False, "rrsigs": "",
                 "an": 0, "ns": 0, "is_resp": False,
@@ -222,7 +235,7 @@ def decode_pcap(path: Path | str) -> pd.DataFrame:
                         parts.append(f"(segment of {ln} B DNS)")
                         pending_dns = ln
                         break
-                    info = _describe(st["buf"][2:2 + ln])
+                    info = _describe(st["buf"][2:2 + ln], asks_full)
                     parts.append(f"len={ln} {info['summary']}")
                     dns_bytes = ln
                     st["buf"] = st["buf"][2 + ln:]

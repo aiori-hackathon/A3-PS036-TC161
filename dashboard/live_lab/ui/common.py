@@ -147,21 +147,20 @@ def _bootstrap_cfg_from_disk() -> None:
     inferred = driver.infer_ui_from_disk()
     if not inferred:
         return
-    store = _store()
-    for key in ("stack", "zone_size", "scenarios"):
-        if key in inferred and key not in store:
-            store[key] = inferred[key]
-    # Seed widget keys before first sb() draw so selectboxes do not snap to DEFAULT_STACK.
-    if "stack" in inferred and "w_stack" not in st.session_state:
-        st.session_state.w_stack = inferred["stack"]
-    if "zone_size" in inferred and "w_zone_size" not in st.session_state:
-        st.session_state.w_zone_size = inferred["zone_size"]
-    if "scenarios" in inferred and "w_scenarios" not in st.session_state:
-        st.session_state.w_scenarios = list(inferred["scenarios"])
+    for key in ("stack", "zone_size", "scenarios", "key_scheme"):
+        if key in inferred and key not in _store():
+            set_cfg(key, inferred[key])
 
 
 def cfg(name: str, default=None):
     return _store().get(name, default)
+
+
+def set_cfg(name: str, value) -> None:
+    """Change a setting from code. Its widget is forgotten, not set: sb() then seeds it in the run that draws it, which is
+    the only way the browser takes the new value. Set earlier, the browser keeps its old choice and sends that back."""
+    _store()[name] = value
+    st.session_state.pop(f"w_{name}", None)
 
 
 def sb(fn, name: str, default, *args, options=None, **kw):
@@ -544,7 +543,7 @@ def _lab_strip(h: driver.LabHandle, stt: dict, *, mode: str = "setup") -> None:
     if r["running"]:
         run_chip = _chip("Lab running", "ok")
     elif r.get("other_running"):
-        run_chip = _chip("Other size running", "warn")
+        run_chip = _chip("Another lab is running", "warn")
     else:
         run_chip = _chip("Lab stopped", "idle")
     chips = [

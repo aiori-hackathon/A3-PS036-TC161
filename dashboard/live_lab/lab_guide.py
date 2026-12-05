@@ -211,7 +211,7 @@ def note(s: State, focus: str = "prepare") -> Note:
                     "They are the programs the lab runs. Use the panel at the top of this page. After that you sign the zones, "
                     "and then you start the containers.")
     if not s.prepared:
-        other = (f"The containers of another zone size ({names(s.other)}) are still up. They don't belong to this one, and "
+        other = (f"The containers of another zone size or lab version ({names(s.other)}) are still up. They don't belong to this one, and "
                  "Start will replace them." if s.other else "")
         return made("unsigned", "Step 1: sign the zones",
                     _join("The images are ready, but nothing is signed for this zone size, so Start is still off. On the left, "
@@ -219,7 +219,7 @@ def note(s: State, focus: str = "prepare") -> Note:
                           "the same zones.", other))
     if not s.up:
         done = ("" if s.signed else "The algorithms ticked on the left are not among the signed ones. Press Sign zones again before you start.")
-        other = (f"It first stops the lab of the other zone size that is still up ({names(s.other)})." if s.other else "")
+        other = (f"It first stops the other lab that is still up ({names(s.other)})." if s.other else "")
         first = (f"Then you can query one algorithm at a time. {s.active} answers first, and in Query you can switch to "
                  f"{names([x for x in s.signed if x != s.active])}." if len(s.signed) > 1 and s.active else
                  f"Every lookup is then answered with {s.active}." if s.active else "")

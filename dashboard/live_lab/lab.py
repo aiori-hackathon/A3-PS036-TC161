@@ -12,6 +12,7 @@ import re
 import shlex
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -139,31 +140,26 @@ def compose_cmd(h: LabHandle, *args: str) -> list[str]:
     return ["docker", "compose", "-f", str(h.compose), *args]
 
 
-def other_running_labs(h: LabHandle) -> list[str]:
-    """Work folders of a lab that is up, when it is not this zone size.
+def running_containers() -> list[tuple[str, str, bool]]:
+    """(work folder, service, running) of every lab container that is up, whichever zone size or version it belongs to."""
+    label = '{{.Label "com.docker.compose.%s"}}'
+    cp = _run(["docker", "ps", "--filter", "name=eco-", "--format",
+               "\t".join(("{{.State}}", label % "service", label % "project.config_files"))], check=False, timeout=30)
+    out = []
+    for line in cp.stdout.splitlines():
+        state, service, files = (line.split("\t") + ["", ""])[:3]
+        folder = re.split(r"[\\/]", files.split(",")[0].strip())[-2:-1]  # …/work/<folder>/compose.yml
+        if service and folder:
+            out.append((folder[0], service, state.lower() == "running"))
+    return out
 
-    Container names are shared, so Docker can still be running the previous size after the
-    sidebar moves to one that has not been signed. One inspect is enough: every eco-* container
-    belongs to that single running project.
+
+def other_running_labs(h: LabHandle, up: list[tuple[str, str, bool]] | None = None) -> list[str]:
+    """Work folders of a lab that is up, when it is not this zone size and version.
+
+    Container names are shared, so Docker can still be running the previous lab after the sidebar moves to another one.
     """
-    cp = _run(["docker", "ps", "-q", "--filter", "name=eco-"], check=False, timeout=30)
-    cid = next((x for x in cp.stdout.split() if x), "")
-    if not cid:
-        return []
-    shown = _run(
-        ["docker", "inspect", cid, "--format",
-         '{{index .Config.Labels "com.docker.compose.project.config_files"}}'],
-        check=False, timeout=30,
-    ).stdout.strip().split(",")[0].strip()
-    if not shown:
-        return []
-    path = Path(shown)
-    try:
-        if h.compose.exists() and path.resolve() == h.compose.resolve():
-            return []
-    except OSError:
-        return []
-    return [path.parent.name] if path.parent.name else []
+    return sorted({folder for folder, _, _ in (running_containers() if up is None else up)} - {h.tag})
 
 
 def is_up(h: LabHandle) -> bool:
@@ -194,31 +190,20 @@ def status(h: LabHandle) -> dict:
     out = {"prepared": h.prepared(), "compose": str(h.compose), "active": h.active_scenario(),
            "containers": {}, "images": {}, "image_rows": []}
     # The offline image is always the `latest` stack's; the lab images follow the selected version.
-    rows = images.status(images.OFFLINE_STACK, "offline") + images.status(h.stack, "simulated")
+    want = ((images.OFFLINE_STACK, "offline"), (h.stack, "simulated"))
+    refs = [images.ref(role, stack) for stack, mode in want for role in images.roles_for(mode, stack)]
+    with ThreadPoolExecutor(max_workers=2) as pool:  # every page waits for this, so both questions go to Docker at once
+        asked = pool.submit(running_containers)
+        found = images.inspect_all(refs)
+        up = asked.result()
+    rows = [r for stack, mode in want for r in images.status(stack, mode, inspect=found.get)]
     out["image_rows"] = [asdict(r) for r in rows]
     out["images"] = {r.ref: r.state == "ok" for r in rows if r.role in images.MODES["simulated"]}
     if not any(r.present for r in rows) and (why := docker_problem()):  # the images look missing, but nobody could look
         return {**out, "docker_problem": why, "other_running": []}
-    if not h.compose.exists():
-        out["other_running"] = other_running_labs(h)
-        return out
-    cp = _run([*compose_cmd(h, "ps", "--format", "json"), ], check=False, timeout=30)
-    for line in cp.stdout.splitlines():
-        line = line.strip()
-        if not line.startswith("{"):
-            continue
-        try:
-            row = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        name = row.get("Service") or row.get("Name", "")
-        state = (row.get("State") or row.get("Status") or "").lower()
-        out["containers"][name] = state.startswith("running") or "up" in state
-    if not out["containers"]:
-        cp2 = _run(compose_cmd(h, "ps"), check=False, timeout=30)
-        for svc in ("root", "unbound", "client", "tld-test", "sld1", "sld2", "tld-lab"):
-            out["containers"][svc] = svc in cp2.stdout and "Up" in cp2.stdout
-    out["other_running"] = [] if any(out["containers"].values()) else other_running_labs(h)
+    if h.compose.exists():
+        out["containers"] = {service: running for folder, service, running in up if folder == h.tag}
+    out["other_running"] = other_running_labs(h, up)
     return out
 
 
@@ -407,14 +392,20 @@ def stop_other_labs(h: LabHandle) -> list[str]:
     work_root = ECO / "work"
     if not work_root.is_dir():
         return stopped
+    done: set[str] = set()
     for compose in work_root.glob("*/compose.yml"):
         if compose.resolve() == h.compose.resolve():
             continue
+        stopped.append(compose.parent.name)
+        with compose.open(encoding="utf-8") as f:
+            project = f.readline().strip()  # "name: cipherops-eco-<stack>": every zone size of a version is one project
+        if project.startswith("name:") and project in done:
+            continue  # the first "down --remove-orphans" took the whole project
+        done.add(project)
         _run(
             ["docker", "compose", "-f", str(compose), "down", "--remove-orphans"],
             check=False, timeout=120,
         )
-        stopped.append(compose.parent.name)
     return stopped
 
 
@@ -493,6 +484,9 @@ def down(h: LabHandle, *, force: bool = False) -> str:
                     "This zone size has not been signed yet.\n")
         raise RuntimeError(f"missing {h.compose}; run Prepare first")
     cp = _run(compose_cmd(h, "down"), timeout=120, check=False)
+    for folder in other_running_labs(h):  # another version is another Compose project, which "down" leaves running
+        _run(["docker", "compose", "-f", str(ECO / "work" / folder / "compose.yml"), "down", "--remove-orphans"],
+             check=False, timeout=120)
     if cp.returncode == 0:
         _servers_are_fresh(h)
     return cp.stdout + cp.stderr

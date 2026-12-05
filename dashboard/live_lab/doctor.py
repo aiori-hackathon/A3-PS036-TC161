@@ -136,7 +136,7 @@ def _slh_on_latest(e: Evidence) -> str:
 
 
 def _mtl_split_keys(e: Evidence) -> str:
-    if e.rcode == "SERVFAIL" and e.split_keys and "mtl" in e.algorithm and e.stack != "latest" and not e.lookup.get("direct"):
+    if e.rcode == "SERVFAIL" and e.split_keys and "mtl" in e.algorithm and e.stack not in ("latest", "ietf127") and not e.lookup.get("direct"):
         return f"{_asked(e)} answered SERVFAIL, the active algorithm is {e.algorithm}, and the zones have separate KSK and ZSK keys."
     return ""
 
@@ -314,7 +314,8 @@ PROBLEMS: dict[str, Problem] = {
         "MTL with separate KSK and ZSK keys fails on this lab version",
         "That is a known fault of the resolver in Condensed MTL (draft06), and one of our findings: it does not fetch the ladder it needs for the "
         "parent zone, so it answers SERVFAIL.",
-        "In Prepare, set Key scheme to CSK (one key) and press Sign zones, then Start.", PREPARE, r"", _mtl_split_keys),
+        "In Prepare, set Key scheme to CSK (one key), or change the lab version to Newest Verisign (Nov 2026). Then press "
+        "Sign zones and Start.", PREPARE, r"", _mtl_split_keys),
     "no_reply": Problem(
         "Nobody answered the lookup",
         "The question was sent, but no reply came back in time.",

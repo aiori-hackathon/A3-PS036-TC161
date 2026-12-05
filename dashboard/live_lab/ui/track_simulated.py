@@ -84,7 +84,7 @@ def _live_lab_page(h: driver.LabHandle, stt: dict) -> None:
 
 def page_simulated(h: driver.LabHandle, stt: dict) -> None:
     _page_header("simulated", h, stt)
-    setup.prerequisite(h, "simulated")
+    setup.prerequisite(h, "simulated", stt)
     step = step_bar("simulated", {"live": readiness(stt)["ready"]})
     if step == "live":
         _live_lab_page(h, stt)

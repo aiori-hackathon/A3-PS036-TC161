@@ -6,6 +6,7 @@ user-facing copy uses Default / Verisign / PowerDNS badges and descriptive title
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import yaml
@@ -44,13 +45,7 @@ def auth_role_for_stack(stack: str) -> str:
     return "pdns" if be == "powerdns" else "nsd"
 
 
-def _images_for_lane(lane: dict) -> tuple[bool, list[str]]:
-    status = (lane.get("status") or "ready").strip().lower()
-    if status == "blocked":
-        return False, ["lane blocked until algorithm/signer support exists"]
-    stack = lane.get("stack") or ""
-    if not stack or not (ECO / "stacks" / f"{stack}.env").is_file():
-        return False, [f"missing stack profile ecosystem/stacks/{stack}.env"]
+def _images_for_stack(stack: str) -> tuple[bool, list[str]]:
     try:
         rows = images.status(stack, "simulated")
         ok = bool(rows) and all(r.state == "ok" for r in rows)
@@ -60,11 +55,22 @@ def _images_for_lane(lane: dict) -> tuple[bool, list[str]]:
         return False, [str(e)[:160]]
 
 
+def _images_for_lane(lane: dict, found: dict[str, tuple[bool, list[str]]]) -> tuple[bool, list[str]]:
+    status = (lane.get("status") or "ready").strip().lower()
+    if status == "blocked":
+        return False, ["lane blocked until algorithm/signer support exists"]
+    stack = lane.get("stack") or ""
+    return found.get(stack) or (False, [f"missing stack profile ecosystem/stacks/{stack}.env"])
+
+
 def list_lanes() -> list[dict]:
     """Lane defs plus live image readiness (for Adoption)."""
     out = []
+    stacks = sorted(p.stem for p in (ECO / "stacks").glob("*.env"))
+    with ThreadPoolExecutor(max_workers=8) as pool:  # one Docker call per image: one after another they take seconds
+        found = dict(zip(stacks, pool.map(_images_for_stack, stacks)))
     for lane in list_lane_defs():
-        images_ok, missing = _images_for_lane(lane)
+        images_ok, missing = _images_for_lane(lane, found)
         out.append({
             **lane,
             "images_ok": images_ok,
@@ -79,12 +85,7 @@ def list_lanes() -> list[dict]:
         if path.stem in known_stacks:
             continue
         pins = images.read_pins(path.stem)
-        try:
-            rows = images.status(path.stem, "simulated")
-            images_ok = bool(rows) and all(r.state == "ok" for r in rows)
-            missing = [r.ref for r in rows if r.state != "ok"]
-        except Exception as e:  # noqa: BLE001
-            images_ok, missing = False, [str(e)[:120]]
+        images_ok, missing = found.get(path.stem) or (False, [])
         out.append({
             "id": f"custom-{path.stem}",
             "title": f"Custom stack · {path.stem}",

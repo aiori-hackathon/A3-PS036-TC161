@@ -23,15 +23,20 @@ def container(service: str) -> str:
     return f"eco-{service}"
 
 
-def auth_backend(stack: str) -> str:
-    """``nsd`` (presentation default) or ``powerdns`` from ecosystem/stacks/<stack>.env."""
+def _stack_setting(stack: str, key: str, default: str) -> str:
+    """One lower-cased value from ecosystem/stacks/<stack>.env."""
     path = Path(__file__).resolve().parents[2] / "stacks" / f"{stack}.env"
     if not path.is_file():
-        return "nsd"
+        return default
     for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip().startswith("AUTH_BACKEND="):
-            return line.partition("=")[2].strip().lower() or "nsd"
-    return "nsd"
+        if line.strip().startswith(f"{key}="):
+            return line.partition("=")[2].strip().lower() or default
+    return default
+
+
+def auth_backend(stack: str) -> str:
+    """``nsd`` (presentation default) or ``powerdns`` from ecosystem/stacks/<stack>.env."""
+    return _stack_setting(stack, "AUTH_BACKEND", "nsd")
 
 
 def compose(lab: Lab, stack: str) -> dict:
@@ -147,6 +152,8 @@ def unbound_conf(lab: Lab, manifest: dict, udp_limit: int) -> str:
         "    statistics-cumulative: no",
         "    statistics-interval: 0",
     ]
+    if _stack_setting(lab.stack, "RESOLVER_SIGTAG", "no") == "yes":   # older Unbound versions do not know the setting
+        lines.append("    enable-edns-sigtag-mtl: yes")
     lines += [f'    trust-anchor: "{ds}"' for ds in manifest["trust_anchor"]]
     # Unbound answers RFC 6761/6762 names (test., local., ...) locally unless told not to.
     lines += [f'    local-zone: "{z.origin}" nodefault' for z in lab.zones if z.tier == "tld"]

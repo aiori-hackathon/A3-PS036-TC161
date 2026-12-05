@@ -13,11 +13,12 @@ from live_lab import glossary as gl
 from live_lab import suite as suite_mod
 from live_lab.ui.common import ROOT, _go, _store, activity, box, cfg, load_strip, sb
 from live_lab.ui.compare_page import _cmp_offline_run
+from live_lab.ui.setup import _image_rows
 
 
-def offline_image_problem() -> str:
+def offline_image_problem(stt: dict) -> str:
     """Why the harness image cannot be used, or '' when it is on this node and matches the stack profile."""
-    return images.explain(images.status(offline_job.OFFLINE_STACK, "offline"), "offline")
+    return images.explain(_image_rows(stt, offline_job.OFFLINE_STACK, "offline"), "offline")
 
 
 def _sidebar_bench_offline(h: driver.LabHandle, stt: dict) -> None:
@@ -30,7 +31,7 @@ def _sidebar_bench_offline(h: driver.LabHandle, stt: dict) -> None:
                 format_func=lambda k: f"{offline_job.PRESETS[k]['title']} · {offline_job.PRESETS[k]['note']}",
                 help="Quick check: small zones and few runs, to see the pipeline work. Full run: the three zone "
                      "sizes with enough runs for tight confidence intervals; it takes much longer.")
-    problem = offline_image_problem()
+    problem = offline_image_problem(stt)
     busy = bool(suite_mod.running_suite() or image_job.is_running() or driver.active_prepare_tags())
     if busy:
         st.sidebar.warning("A simulated benchmark, image build or pull, or signing job is running. Wait for it to finish.")

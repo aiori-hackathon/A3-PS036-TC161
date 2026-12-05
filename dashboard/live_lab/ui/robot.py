@@ -404,8 +404,7 @@ def _below(i: int, turn: dict) -> None:
             if panel:
                 st.session_state["live_lab_focus"] = panel
             for name, value in settings.items():  # the settings of that page, so it opens on what was talked about
-                common._store()[name] = value
-                st.session_state.pop(f"w_{name}", None)
+                common.set_cfg(name, value)
             common._go(page[0], page[1])
             st.session_state.co_bot_open = False  # the panel would cover what was asked for; the talk is kept
             st.rerun()

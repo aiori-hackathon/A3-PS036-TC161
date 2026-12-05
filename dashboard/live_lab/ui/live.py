@@ -14,7 +14,7 @@ from live_lab import suite as suite_mod
 from live_lab.ui.activity import _activity_expander
 from live_lab.ui.common import (
     _PCAP_KEYS, _gate, _hint, _log_chunks, _page_header, _sidebar_brand, _step_label, _store, activity,
-    cfg, readiness, sb,
+    cfg, readiness, sb, set_cfg,
 )
 
 SCENARIO_BLURB = {
@@ -557,10 +557,8 @@ def _pcap_folder_banner(h: driver.LabHandle, options: list[str]) -> None:
             c1.markdown(label)
             can_switch = bool(r.get("stack") and r.get("zone_size"))
             if can_switch and c2.button("Open", key=f"open_lab_{r['tag']}"):
-                _store()["stack"] = r["stack"]
-                _store()["zone_size"] = r["zone_size"]
-                st.session_state.w_stack = r["stack"]
-                st.session_state.w_zone_size = r["zone_size"]
+                set_cfg("stack", r["stack"])
+                set_cfg("zone_size", r["zone_size"])
                 st.session_state.pop("lab_handle", None)
                 for k in _PCAP_KEYS:
                     st.session_state.pop(k, None)

@@ -24,7 +24,7 @@ def sidebar_offline(h: driver.LabHandle, stt: dict) -> None:
 
 def page_offline(h: driver.LabHandle, stt: dict) -> None:
     _page_header("offline", h, stt)
-    setup.prerequisite(h, "offline")
+    setup.prerequisite(h, "offline", stt)
     _finish_offline_job()  # hand over a run that ended while another step was showing
     step = step_bar("offline", {"results": bool(compare_hub.offline_catalogue(ROOT / "results"))})
     if step == "run":

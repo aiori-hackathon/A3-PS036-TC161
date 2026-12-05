@@ -345,7 +345,8 @@ TOPICS: dict[str, Topic] = {
          "lookup fail", "dig fail", "bogus"),
         "If every lookup for plain SLH-DSA returns SERVFAIL on the latest stack, that is a known limitation of that "
         "stack's resolver, not your mistake. Use the draft06 stack for the lab: there the resolver can check all three "
-        "algorithms. SERVFAIL with MTL and separate KSK and ZSK keys is also known; a single CSK per zone avoids it.",
+        "algorithms. SERVFAIL with MTL and separate KSK and ZSK keys is also known on draft06; a single CSK per zone "
+        "avoids it, and so does the lab version Newest Verisign (Nov 2026).",
         _FINDINGS_MD, ("simulated", "live", {})),
     "stacks": Topic(
         ("stack", "draft06", "stack profile", "which stack", "latest or draft06", "draft06 or latest", "which version"),

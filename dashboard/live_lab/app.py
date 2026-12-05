@@ -90,6 +90,8 @@ _CSS = """
 [data-testid="stSidebar"] [data-testid="stCaptionContainer"]{color:#b4b4b4 !important}
 [data-testid="stHeader"]{background:transparent !important}
 .stApp :is(h1,h2,h3,h4,h5,h6),.stApp [data-testid="stMetricValue"],.stApp [data-testid="stWidgetLabel"]{color:var(--co-text)}
+/* the old page dims only when the next one takes longer than a moment, so a normal click does not flash grey */
+[data-stale="true"]{transition:opacity .4s ease 1.5s !important}
 [data-testid="stCaptionContainer"]{color:#a0a0a0 !important;opacity:1 !important}  /* small text stays readable */
 [class*="st-key-co_box_"]{background:var(--co-card);border-color:var(--co-line) !important;border-radius:.75rem !important}
 [data-testid="stExpander"] details{background:var(--co-card);border-color:var(--co-line);border-radius:.75rem}
@@ -169,6 +171,7 @@ _CSS = """
 """
 
 
+@st.cache_data(show_spinner=False, ttl=300)
 def _lab_revision() -> str:
     """Short git commit for the About panel; empty if git is unavailable."""
     try:

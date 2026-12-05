@@ -19,8 +19,8 @@ TERMS: dict[str, tuple[str, str]] = {
                   "ml-dsa / ml-dsa-mtl (ML-DSA-44 ± MTL, active kaizer draft)."),
     "key_scheme": ("Key scheme",
                    "CSK: one Combined Signing Key per zone (lab default). KSK+ZSK: separate key-signing and "
-                   "zone-signing keys. On Condensed MTL, KSK+ZSK often fails Unbound DS/ladder validation; "
-                   "Always-full MTL is the stack to re-check that path."),
+                   "zone-signing keys. On Condensed MTL, MTL lookups usually fail with KSK+ZSK (a known bug in "
+                   "that version); Newest Verisign (Nov 2026) handles it."),
     "sign_zones": ("Sign zones",
                    "Signs every zone of the hierarchy for each selected algorithm (what ldns-signzone or "
                    "dnssec-signzone do on a real zone) and writes the server configuration."),

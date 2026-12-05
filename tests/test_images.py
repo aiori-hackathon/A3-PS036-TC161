@@ -142,3 +142,27 @@ def test_a_stack_without_the_offline_image_explains_it():
 def test_an_empty_registry_is_refused():
     with pytest.raises(RuntimeError, match="registry is empty"):
         images.normalize_registry("  ")
+
+
+def test_lab_status_asks_docker_once_and_tells_labs_apart(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from live_lab import lab
+
+    (tmp_path / "compose.yml").write_text("name: x\n")
+    up = ("running\troot\tC:\\lab\\ecosystem\\work\\eco-ui-small-draft06\\compose.yml\n"
+          "paused\tunbound\t/lab/ecosystem/work/eco-ui-small-draft06/compose.yml\n")
+    monkeypatch.setattr(lab, "_run", lambda cmd, **kw: SimpleNamespace(stdout=up, returncode=0))
+    asked = []
+    monkeypatch.setattr(images, "inspect_all", lambda refs: asked.append(refs) or {r: {} for r in refs})
+    monkeypatch.setattr(lab, "docker_problem", lambda: "")
+    monkeypatch.setattr(lab.LabHandle, "compose", property(lambda h: tmp_path / "compose.yml"))
+
+    def status(tag):
+        monkeypatch.setattr(lab.LabHandle, "tag", property(lambda h: tag))
+        return lab.status(lab.LabHandle())
+
+    mine, other = status("eco-ui-small-draft06"), status("eco-ui-small-ietf127")
+    assert mine["containers"] == {"root": True, "unbound": False} and mine["other_running"] == []
+    assert other["containers"] == {} and other["other_running"] == ["eco-ui-small-draft06"]
+    assert len(asked) == 2 and len(asked[0]) == 4          # one command per page, for the offline image and the three lab images
