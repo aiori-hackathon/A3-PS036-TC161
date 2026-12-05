@@ -517,6 +517,32 @@ def _apply_ui_config(h: driver.LabHandle) -> str | None:
     return None
 
 
+# The dashboard is laid out for a 1536 x 864 window (a laptop at 125% scaling). A larger window shows the same layout
+# enlarged as one picture: sidebar, text, cards and the gaps between them grow together, limited by the height so nothing
+# has to scroll. Smaller windows keep the normal responsive layout.
+_FIT_SCRIPT = """<script>
+(function () {
+  const doc = window.parent.document;
+  const frame = window.frameElement, slot = frame && frame.closest("[data-testid='stElementContainer']");
+  if (slot) Object.assign(slot.style, { position: "absolute", height: "0", overflow: "hidden" });
+  if (doc.getElementById("co-fit")) return;
+  // Installed into the page itself: this frame is replaced when Streamlit redraws, the page is not.
+  const s = doc.createElement("script");
+  s.id = "co-fit";
+  // It also looks every second, because a window moved to another screen does not always report a resize.
+  s.textContent = "(function(){var W=1536,H=864,d=document.documentElement;function fit(){var z=Math.min(innerWidth/W,innerHeight/H),"
+    + "v=z>1.01?String(Math.round(z*1000)/1000):'';if(d.style.zoom!==v)d.style.zoom=v;}"
+    + "addEventListener('resize',fit);setInterval(fit,1000);fit();})();";
+  doc.head.appendChild(s);
+})();
+</script>"""
+
+
+def fit_to_screen() -> None:
+    """Enlarge the whole page on large screens so it looks like the reference window (see ``_FIT_SCRIPT``)."""
+    _embed_html(_FIT_SCRIPT, height=1)
+
+
 def _embed_html(html: str, height: int | str = "content") -> None:
     """Show a self-contained HTML page in an iframe (``st.iframe`` on current Streamlit)."""
     if hasattr(st, "iframe"):

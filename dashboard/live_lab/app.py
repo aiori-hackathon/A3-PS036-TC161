@@ -384,6 +384,7 @@ def main() -> None:
         home.home_page(h, stt)
     else:
         PAGES[mode](h, stt)
+    common.fit_to_screen()
     robot.render(mode, common.lab_state(h, stt))
 
 
