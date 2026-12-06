@@ -529,14 +529,20 @@ _FIT_SCRIPT = """<script>
   const doc = window.parent.document;
   const frame = window.frameElement, slot = frame && frame.closest("[data-testid='stElementContainer']");
   if (slot) Object.assign(slot.style, { position: "absolute", height: "0", overflow: "hidden" });
-  if (doc.getElementById("co-fit2")) return;
+  if (doc.getElementById("co-fit3")) return;
   // Installed into the page itself: this frame is replaced when Streamlit redraws, the page is not.
   const s = doc.createElement("script");
-  s.id = "co-fit2";
+  s.id = "co-fit3";
   // It also looks every second, because a window moved to another screen does not always report a resize.
-  // A tab still running the earlier page-wide version is overridden: its zoom is cancelled and its height rule emptied.
-  s.textContent = "(function(){var W=1536,H=864,o=document.getElementById('co-fit-css'),c=document.createElement('style');"
-    + "c.id='co-fit2-css';if(o)o.textContent='';document.head.appendChild(c);"
+  // A tab still running an earlier version is overridden: its zoom is cancelled and its rules emptied.
+  // The help mark of a checkbox or switch sits inside its label, and the switch flips on a press anywhere in the label:
+  // presses and clicks on the help mark are kept from it, and the help still opens on hover.
+  s.textContent = "(function(){var W=1536,H=864,o=document.getElementById('co-fit-css'),o2=document.getElementById('co-fit2-css'),"
+    + "c=document.createElement('style');c.id='co-fit3-css';if(o)o.textContent='';if(o2){o2.id='';o2.textContent='';}"
+    + "['pointerdown','pointerup','mousedown','mouseup','touchstart','touchend','click'].forEach(function(n){"
+    + "document.addEventListener(n,function(e){var t=e.target;if(t&&t.closest&&t.closest('label [data-testid=stTooltipIcon]')){"
+    + "e.stopPropagation();if(n==='click')e.preventDefault();}},true);});"
+    + "document.head.appendChild(c);"
     + "var F='body>:not(#root):not(#co-robot-root) [style*=fixed][style*=translate]>*';"
     + "function fit(){var z=Math.min(innerWidth/W,innerHeight/H),v=z>1.01?String(Math.round(z*1000)/1000):'';"
     + "if(c.dataset.z===v)return;c.dataset.z=v;c.textContent='html{zoom:normal !important}'+(v?'#root,#co-robot-root,'+F"
