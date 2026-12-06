@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CipherOps | Offline DNS operations</title>
+  <style>
+    :root { color-scheme:dark; --ink:#d0d4dc; --muted:#a8adb7; --line:#383838; --blue:#a3b1c9; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#151515; color:var(--ink); font:14px/1.5 system-ui,sans-serif; }
+    main { padding:4px 0; }
+    p { margin:0; color:var(--muted); }
+    h2 { font-size:18px; margin:0 0 6px; }
+    h3 { font-size:15px; margin:0 0 4px; }
+    code { color:#c3d4ef; font:12px/1.6 ui-monospace,monospace; overflow-wrap:anywhere; }
+    .pipeline { overflow-x:auto;
+      margin:14px 0; border:1px solid var(--line); border-radius:10px; background:#1d1d1d; }
+    .flow { display:block; width:100%; min-width:760px; height:auto; }
+    .flow rect { fill:#23252a; stroke:#68758e; stroke-width:1.4; }
+    .flow .measured { stroke:#8fbfa6; }
+    .flow .modelled { stroke:#cdb57c; }
+    .flow text { fill:var(--ink); font:14px system-ui,sans-serif; }
+    .flow .small { fill:var(--muted); font-size:12px; }
+    .flow .connection { fill:none; stroke:var(--blue); stroke-width:1.8; marker-end:url(#flow-arrow); }
+    .legend { font-size:12px; margin-bottom:12px; }
+    .scroll-hint { display:none; }
+    .arrow { color:var(--blue); text-align:center; }
+    .mapping { display:grid; grid-template-columns:minmax(0,1fr) 24px minmax(0,1.3fr); gap:10px 12px; }
+    details .mapping { margin-top:12px; }
+    .heading { color:var(--blue); font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+    .card { padding:14px; background:#1d1d1d; border:1px solid var(--line); border-radius:10px; min-width:0; }
+    .operation { display:flex; align-items:flex-start; gap:12px; }
+    .icon { width:28px; height:28px; flex:none; fill:none; stroke:var(--blue); stroke-width:1.7;
+      stroke-linecap:round; stroke-linejoin:round; }
+    .mapping > .arrow { align-self:center; font-size:22px; }
+    .kind { display:inline-block; padding:2px 7px; margin-bottom:6px; border-radius:5px;
+      background:#26302e; color:#a5c8b6; font-size:11px; }
+    .kind.model { background:#302d25; color:#d4c192; }
+    details { margin-top:14px; padding:12px 14px; border:1px solid var(--line); border-radius:10px; }
+    summary { cursor:pointer; font-weight:600; }
+    details p { margin-top:10px; }
+    .libraries { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:12px; }
+    .library { padding:12px; background:#1d1d1d; border-radius:8px; }
+    .boundary { font-size:13px; border-top:1px solid var(--line); margin-top:14px; padding-top:12px; }
+    @media (max-width:640px) {
+      .scroll-hint { display:block; font-size:12px; }
+      .mapping { grid-template-columns:1fr; }
+      .mapping > .heading, .mapping > .arrow { display:none; }
+      .mapping .implementation { margin-bottom:12px; border-left:3px solid #68758e; }
+      .libraries { grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h2>DNS operations, exercised as code</h2>
+  <p>The offline benchmark isolates signing and verification costs inside <code>cipherops-bench</code>,
+    pinned to one CPU core with no network. These are operational equivalents, not live DNS servers.</p>
+  <p class="scroll-hint">Scroll the diagram sideways to follow the full path.</p>
+  <div class="pipeline">
+    <svg class="flow" viewBox="0 0 940 385" role="img" aria-labelledby="flow-title flow-description">
+      <title id="flow-title">Offline program execution and library paths</title>
+      <desc id="flow-description">Python builds canonical RRset signing inputs and passes them to the C harness.
+        The harness exercises Verisign MTL, liboqs for plain SLH-DSA, or OpenSSL for classical algorithms.
+        Real signatures and measured timings are saved, then Python encodes DNS responses and models transport and cache use.</desc>
+      <defs>
+        <marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M0 0L10 5L0 10z" fill="#a3b1c9"/>
+        </marker>
+      </defs>
+      <text x="20" y="25" class="small">One pinned CPU core / network disabled / no live DNS servers</text>
+      <path class="connection" d="M195 190H240"/>
+      <path class="connection" d="M410 190H435V77H460"/>
+      <path class="connection" d="M410 190H460"/>
+      <path class="connection" d="M410 190H435V302H460"/>
+      <path class="connection" d="M655 77H695V190H735"/>
+      <path class="connection" d="M655 190H735"/>
+      <path class="connection" d="M655 302H695V190H735"/>
+      <path class="connection" d="M825 235V280"/>
+      <g transform="translate(20 145)">
+        <rect width="175" height="90" rx="10" class="modelled"/>
+        <text x="12" y="25">Python workload</text>
+        <text x="12" y="47" class="small">Synthetic DNS zone</text>
+        <text x="12" y="65" class="small">Canonical RRset bytes</text>
+        <text x="12" y="81" class="small">workload.py</text>
+      </g>
+      <g transform="translate(240 145)">
+        <rect width="170" height="90" rx="10"/>
+        <text x="12" y="25">mtlbench (C)</text>
+        <text x="12" y="47" class="small">Generate keys</text>
+        <text x="12" y="65" class="small">Time sign / verify calls</text>
+        <text x="12" y="81" class="small">Check tamper rejection</text>
+      </g>
+      <g transform="translate(460 35)">
+        <rect width="195" height="85" rx="10" class="measured"/>
+        <text x="12" y="25">Verisign MTL</text>
+        <text x="12" y="47" class="small">Append / sign ladder</text>
+        <text x="12" y="65" class="small">Extract / verify proofs</text>
+      </g>
+      <g transform="translate(460 147)">
+        <rect width="195" height="85" rx="10" class="measured"/>
+        <text x="12" y="25">liboqs</text>
+        <text x="12" y="47" class="small">Plain SLH-DSA baseline</text>
+        <text x="12" y="65" class="small">Sign / verify each message</text>
+      </g>
+      <g transform="translate(460 260)">
+        <rect width="195" height="85" rx="10" class="measured"/>
+        <text x="12" y="25">OpenSSL</text>
+        <text x="12" y="47" class="small">Ed25519 / ECDSA / RSA</text>
+        <text x="12" y="65" class="small">Classical sign / verify</text>
+      </g>
+      <g transform="translate(735 145)">
+        <rect width="180" height="90" rx="10" class="measured"/>
+        <text x="12" y="25">Measured artifacts</text>
+        <text x="12" y="47" class="small">Real signature bytes</text>
+        <text x="12" y="65" class="small">Timings / memory / checks</text>
+        <text x="12" y="81" class="small">JSON + trial tables</text>
+      </g>
+      <g transform="translate(735 280)">
+        <rect width="180" height="85" rx="10" class="modelled"/>
+        <text x="12" y="25">Python analysis</text>
+        <text x="12" y="47" class="small">Encode DNS responses</text>
+        <text x="12" y="65" class="small">Model transport / cache</text>
+        <text x="12" y="81" class="small">Statistics + reports</text>
+      </g>
+    </svg>
+  </div>
+  <p class="legend">Green outlines: measured library operations and artifacts. Amber: synthetic inputs or mixed
+    measurement/modelling. Arrows show code/data flow, not DNS packets or live progress.</p>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <symbol id="zone" viewBox="0 0 32 32"><rect x="5" y="3" width="22" height="26" rx="3"/>
+        <path d="M10 10h12M10 16h12M10 22h8"/></symbol>
+      <symbol id="key" viewBox="0 0 32 32"><circle cx="10" cy="11" r="7"/>
+        <path d="M15 16l12 12M21 22l4-4M24 25l4-4"/></symbol>
+      <symbol id="shield" viewBox="0 0 32 32"><path d="M16 3l12 5v8c0 7-12 13-12 13S4 23 4 16V8zM10 16l4 4 8-9"/></symbol>
+      <symbol id="packet" viewBox="0 0 32 32"><rect x="3" y="7" width="26" height="18" rx="3"/>
+        <path d="M3 12h26M10 12v13M16 17h7M16 21h7"/></symbol>
+      <symbol id="update" viewBox="0 0 32 32"><path d="M27 12A12 12 0 0 0 6 7L3 11M3 4v7h7M5 20a12 12 0 0 0 21 5l3-4M29 28v-7h-7"/></symbol>
+    </defs>
+  </svg>
+  <details>
+  <summary>Detailed DNS operation-to-code mapping</summary>
+  <section class="mapping" aria-label="Real-world DNS operations mapped to offline code">
+    <div class="heading">Real-world DNS operation</div><div></div><div class="heading">Programmatic equivalent in this project</div>
+    <article class="card operation">
+      <svg class="icon" aria-hidden="true"><use href="#zone"/></svg>
+      <div><h3>Prepare a zone</h3><p>An operator creates RRsets, DNSKEY metadata and authenticated denial-of-existence records.</p></div>
+    </article>
+    <div class="arrow" aria-hidden="true">&harr;</div>
+    <article class="card implementation">
+      <span class="kind model">Synthetic workload / real encoding</span>
+      <h3>Build deterministic DNSSEC signing inputs</h3>
+      <p>Python creates synthetic zones, including NSEC3, then uses dnspython to construct canonical RFC 4034 RRset signing messages.</p>
+      <code>workload.py: build_zone() &rarr; signing_messages()</code>
+    </article>
+    <article class="card operation">
+      <svg class="icon" aria-hidden="true"><use href="#key"/></svg>
+      <div><h3>Sign the zone</h3><p>A signer authenticates RRsets before publication. MTL shares a signed ladder across a batch.</p></div>
+    </article>
+    <div class="arrow" aria-hidden="true">&harr;</div>
+    <article class="card implementation">
+      <span class="kind">Measured library calls</span>
+      <h3>Call the reference implementation, not custom cryptography</h3>
+      <p>The C harness appends messages to Verisign MTL, obtains one signed ladder, and extracts condensed signatures.
+        Plain SLH-DSA signs each message via liboqs; classical baselines use OpenSSL.</p>
+      <code>harness.py: run_trial() &rarr; mtlbench.c &rarr; mtllib_sign_append()</code>
+    </article>
+    <article class="card operation">
+      <svg class="icon" aria-hidden="true"><use href="#shield"/></svg>
+      <div><h3>Validate signatures</h3><p>A validating resolver authenticates signed data and rejects modified data or signatures.</p></div>
+    </article>
+    <div class="arrow" aria-hidden="true">&harr;</div>
+    <article class="card implementation">
+      <span class="kind">Measured verification / rejection checks</span>
+      <h3>Exercise verifier-side cryptographic operations</h3>
+      <p>A separate MTL verifier context checks the ladder and condensed signatures; sampled full signatures and tampering are also checked.
+        Direct and classical modes verify through their respective libraries.</p>
+      <code>mtllib_verify_signed_ladder() &rarr; mtllib_verify()</code>
+    </article>
+    <article class="card operation">
+      <svg class="icon" aria-hidden="true"><use href="#packet"/></svg>
+      <div><h3>Answer lookups and cache results</h3><p>Authoritative servers return signed answers; resolvers cache them and may retry oversized UDP answers over TCP.</p></div>
+    </article>
+    <div class="arrow" aria-hidden="true">&harr;</div>
+    <article class="card implementation">
+      <span class="kind model">Encoded bytes measured / transport modelled</span>
+      <h3>Construct responses, then account for transport and cache</h3>
+      <p>dnspython encodes positive, DNSKEY and NXDOMAIN responses with harness-generated signature bytes.
+        UDP truncation, TCP retry and ladder-fetch traffic are modelled; cache memory is measured in a Python LRU cache, not Unbound.</p>
+      <code>dnswire.py: response_catalog(), workload_accounting() &rarr; cache.py</code>
+    </article>
+    <article class="card operation">
+      <svg class="icon" aria-hidden="true"><use href="#update"/></svg>
+      <div><h3>Update a changing zone</h3><p>Operators re-authenticate changed RRsets; cached authentication material may become stale.</p></div>
+    </article>
+    <div class="arrow" aria-hidden="true">&harr;</div>
+    <article class="card implementation">
+      <span class="kind">Measured when evolution is configured</span>
+      <h3>Replay controlled update rounds</h3>
+      <p>MTL appends changed leaves, signs a new ladder and tests older cached ladders and earlier signatures.
+        The plain SLH-DSA baseline signs the changed messages individually.</p>
+      <code>evolution.py &rarr; harness.py: run_evolve() &rarr; mtlbench evolve / evolve-direct</code>
+    </article>
+  </section>
+  </details>
+  <details>
+    <summary>Where Verisign fits, and how measurements stay reproducible</summary>
+    <div class="libraries">
+      <div class="library"><h3>MTL mode</h3><p>Verisign's MTL reference library supplies append, ladder,
+        condensed-signature and verification operations.</p><code>mtllib.h / libmtl</code></div>
+      <div class="library"><h3>Plain post-quantum baseline</h3><p>liboqs supplies SLH-DSA signing and verification.
+        This path is not the Verisign MTL implementation.</p><code>OQS_SIG_sign() / OQS_SIG_verify()</code></div>
+      <div class="library"><h3>Classical baselines</h3><p>OpenSSL supplies Ed25519, ECDSA P-256 and RSA-2048 signing and verification.</p>
+        <code>EVP_DigestSign() / EVP_DigestVerify()</code></div>
+    </div>
+    <p>The pinned offline image fixes the library stack. A preflight gate checks the reference implementation.
+      Discarded warm-ups, seeded trial ordering, an A/A noise control and repeated trials support comparison.
+      Per-call timings, signature artifacts, trial tables and reports are saved for inspection.</p>
+  </details>
+  <p class="boundary"><strong>Scope:</strong> no root/TLD/leaf servers, live packet movement, network shaping,
+    or end-to-end DNSSEC delegation validation run here. DNSKEY fields use fixed-length stand-in key bytes for
+    size accounting; actual cryptographic key pairs are generated inside the harness. Capped direct-signing
+    samples reuse signatures for size accounting and label extrapolated totals. Use the simulated lab for
+    real server/resolver behavior and network measurements.</p>
+</main>
+</body>
+</html>

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 import streamlit as st
 
@@ -559,13 +560,9 @@ def fit_to_screen() -> None:
     _embed_html(_FIT_SCRIPT, height=1)
 
 
-def _embed_html(html: str, height: int | str = "content") -> None:
-    """Show a self-contained HTML page in an iframe (``st.iframe`` on current Streamlit)."""
-    if hasattr(st, "iframe"):
-        st.iframe(html, height=height)
-    else:  # older Streamlit: needs a fixed height
-        import streamlit.components.v1 as components
-        components.html(html, height=int(height) if isinstance(height, int) else 780)
+def _embed_html(html: str, height: int | Literal["content", "stretch"] = "content") -> None:
+    """Show a self-contained HTML page in an iframe."""
+    st.iframe(html, height=height)
 
 
 # ─────────────────────────── page chrome ───────────────────────────

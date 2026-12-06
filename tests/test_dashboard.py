@@ -40,6 +40,110 @@ def test_every_step_of_a_track_renders_without_exceptions(tile, step):
     assert at.session_state[f"step_{tile}"] == step
 
 
+def test_topology_uses_actual_containers_addresses_and_images(tmp_path):
+    import json
+    from types import SimpleNamespace
+    from live_lab import lab_guide, topology_view
+
+    compose = tmp_path / "compose.yml"
+    compose.write_text(
+        "services:\n"
+        "  tld-test:\n"
+        "    image: 'custom-nsd:tag</script>'\n"
+        "    networks:\n"
+        "      dnsnet: {ipv4_address: 10.53.0.11}\n"
+        "  tld-lab:\n"
+        "    networks:\n"
+        "      dnsnet: {ipv4_address: 10.53.0.12}\n",
+        encoding="utf-8",
+    )
+    state = lab_guide.State(containers=(
+        lab_guide.Container("tld-test", "eco-tld-test", "TLD", True),
+        lab_guide.Container("tld-lab", "eco-tld-lab", "TLD", False),
+    ))
+    html = topology_view.render(SimpleNamespace(compose=compose), state)
+    raw = html.split('<script id="lab-state" type="application/json">', 1)[1].split("</script>", 1)[0]
+    payload = json.loads(raw)
+    assert [(c["role"], c["name"], c["ip"], c["status"]) for c in payload["containers"]] == [
+        ("tld", "eco-tld-test", "10.53.0.11", "Running"),
+        ("tld", "eco-tld-lab", "10.53.0.12", "Not running"),
+    ]
+    assert payload["containers"][0]["image"] == "custom-nsd:tag</script>"
+    assert "</script>" not in raw
+
+
+@pytest.mark.parametrize("docker,outdated,error,expected", [
+    (True, False, "", "Running"),
+    (False, False, "", "Unknown"),
+    (True, False, "Docker status failed", "Unknown"),
+    (True, True, "", "Restart required"),
+])
+def test_topology_distinguishes_unavailable_and_outdated_status(tmp_path, docker, outdated, error, expected):
+    import json
+    from types import SimpleNamespace
+    from live_lab import lab_guide, topology_view
+
+    state = lab_guide.State(
+        docker=docker, outdated=outdated,
+        containers=(lab_guide.Container("root", "eco-root", "root", True),),
+    )
+    html = topology_view.render(SimpleNamespace(compose=tmp_path / "not-signed.yml"), state, error=error)
+    raw = html.split('<script id="lab-state" type="application/json">', 1)[1].split("</script>", 1)[0]
+    container = json.loads(raw)["containers"][0]
+    assert container["status"] == expected
+    assert container["ip"] == ""  # no invented address before Compose is generated
+
+
+def test_topology_overview_keeps_visual_and_container_details_collapsed(monkeypatch):
+    from live_lab import lab_guide
+    from live_lab.ui import lab
+    from streamlit.testing.v1 import AppTest
+
+    state = lab_guide.State(containers=(lab_guide.Container("root", "eco-root", "root"),))
+    monkeypatch.setattr(lab, "lab_state", lambda h, stt: state)
+    monkeypatch.setattr(lab, "planned_lab", lambda h: None)
+
+    def page():
+        from live_lab import driver
+        from live_lab.ui.lab import setup_overview
+        setup_overview(driver.LabHandle(), {"images": {}})
+
+    at = AppTest.from_function(page).run()
+    assert not at.exception, [e.message for e in at.exception]
+    expanders = {e.label: e for e in at.expander}
+    for label in ("How this lab maps to real-world DNS", "Container details"):
+        assert label in expanders
+        assert not expanders[label].proto.expanded
+    assert any("eco-root" in m.value for m in at.markdown)
+    order = [element.type for element in at.main]
+    assert order.index("expander") < order.index("metric")
+
+
+@pytest.mark.parametrize("running", [False, True])
+def test_offline_operations_depiction_is_collapsed_before_and_during_a_run(monkeypatch, running):
+    import streamlit as st
+    from live_lab.ui import benchmark_offline as offline
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setattr(offline, "_finish_offline_job", lambda: None)
+    monkeypatch.setattr(offline.offline_job, "is_running", lambda: running)
+    monkeypatch.setattr(offline.offline_job, "status", lambda: {})
+    monkeypatch.setattr(offline, "_offline_plan", lambda preset: st.markdown("Planned run"))
+    monkeypatch.setattr(offline, "_offline_running", lambda status: st.markdown("Running benchmark"))
+
+    def page():
+        from live_lab.ui.benchmark_offline import benchmark_offline_run
+        benchmark_offline_run()
+
+    at = AppTest.from_function(page).run()
+    assert not at.exception, [e.message for e in at.exception]
+    expander = next(e for e in at.expander if e.label == "How offline code maps to DNS operations")
+    assert not expander.proto.expanded
+    assert any(("Running benchmark" if running else "Planned run") in m.value for m in at.markdown)
+    order = [element.type for element in at.main]
+    assert order.index("expander") < order.index("markdown")
+
+
 @pytest.mark.parametrize("old,expected", [("lab", "live"), ("live", "live"), ("benchmark", "benchmark")])
 def test_old_tile_names_open_the_matching_step(old, expected):
     at = _run(old)

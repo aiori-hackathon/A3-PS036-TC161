@@ -41,6 +41,33 @@ marks a finished step. Explanations are hidden unless **Help text** (sidebar) is
 Old links still work: `?tile=lab`, `?tile=live` and `?tile=benchmark` open the matching simulated-lab step, and
 `?tile=offline&step=run` opens a step directly.
 
+### Topology depiction in Overview
+
+**Simulated lab → Live lab → Prepare → Overview** includes a collapsed **How this lab maps to real-world DNS**
+section above the readiness metrics. The left diagram explains the Internet roles; the right uses this lab's container status snapshot.
+Select a role to see every matching container, its address (once signing generates Compose), image and state.
+Use the existing sidebar **Refresh** to update; no extra polling or automatic queries are introduced.
+Running means a container process is up, not that DNS queries or validation have succeeded. Unknown status and
+zones requiring a restart are explicitly labelled. The existing container table is under **Container details**.
+
+**How the lab models real networks** explains benchmark-only `tc netem` shaping, outgoing delays and loss.
+It does not claim that configured benchmark profiles are applied to the interactive lab.
+
+### Standalone topology preview
+
+Open [the topology preview](assets/topology_preview.html) in a browser, or serve it locally from the repository root:
+
+```bash
+python3 -m http.server 8766 --bind 127.0.0.1 --directory dashboard/live_lab/assets
+```
+
+Visit `http://127.0.0.1:8766/topology_preview.html`. This independent page needs neither Streamlit nor Docker and is
+not connected to lab controls. It depicts real-world DNS roles on the left and their Docker
+counterparts on the right; selecting a role highlights both and explains the mapping. The `test.` hierarchy,
+container names and addresses illustrate the default NSD topology, not current running state. Leaf authoritative
+servers are included to complete the lookup path. Overview embeds the same depiction with the lab's status data;
+opening this file directly still shows the illustrative, non-live preview.
+
 ## Chitti, the helper robot
 
 The small robot at the bottom right answers questions about this project. It works without
@@ -88,6 +115,13 @@ are refused, because anything else on the CPU would distort the timings.
 
 It is the same harness as `scripts/run_benchmark.sh`; the output is `results/runs/<id>/`
 ([outputs reference](../../docs/outputs-reference.md)).
+
+The Run step has a collapsed **How offline code maps to DNS operations** depiction, available before and during
+a run. A flow diagram shows workload inputs, the C harness, three library paths, measured artifacts and Python analysis.
+The detailed mapping is collapsed beneath it and maps zone preparation, signing, verification, response/cache accounting and zone updates to the Python
+runner and C harness. It distinguishes Verisign MTL from liboqs's plain SLH-DSA and OpenSSL's classical baselines,
+and measured cryptographic calls/encoded message sizes from modelled transport. The cache measurement uses
+dnspython, not Unbound; the offline path does not run live servers or validate a delegation chain.
 
 ### Simulated (Verisign stack)
 
