@@ -13,7 +13,7 @@ import plotly.express as px
 import streamlit as st
 import yaml
 
-from live_lab import compare, driver, image_job, lab_guide, prepare_job, prepare_story, topology_view
+from live_lab import compare, driver, image_job, lab_guide, live_map, prepare_job, prepare_story, topology_view
 from live_lab import glossary as gl
 from live_lab import suite as suite_mod
 from live_lab.ui.common import (
@@ -179,6 +179,7 @@ def sidebar_lab(h: driver.LabHandle, stt: dict) -> None:
                        disabled=not can_start or bool(bench_busy or signing or building or no_images))
     stop = b3b.button("Stop", key="btn_down", width="stretch", disabled=bool(bench_busy))
     working = st.sidebar.empty()
+    signal = st.sidebar.empty()  # tells the lab map that Start or Stop is under way
     st.sidebar.markdown("---")
     if st.sidebar.button("Refresh", width="stretch", key="sb_refresh_setup"):
         st.rerun()
@@ -191,6 +192,7 @@ def sidebar_lab(h: driver.LabHandle, stt: dict) -> None:
         else:
             activity("step", "Starting the lab", f"Image set {driver.stack_label(h.stack)}",
                      phase="compose", source="compose", h=h)
+            live_map.beacon(live_map.TOPOLOGY, live_map.lab(lab_state(h, stt), phase="starting"), where=signal)
             with working, st.spinner("Starting the lab…"):
                 try:
                     log = driver.up(h)
@@ -205,6 +207,7 @@ def sidebar_lab(h: driver.LabHandle, stt: dict) -> None:
                     activity("err", "Start failed", msg[-3000:], phase="compose", source="compose", h=h)
             st.rerun()
     if stop:
+        live_map.beacon(live_map.TOPOLOGY, live_map.lab(lab_state(h, stt), phase="stopping"), where=signal)
         with working, st.spinner("Stopping the lab…"):
             try:
                 driver.down(h)
@@ -297,7 +300,7 @@ _STATE_TEXT = {"waiting": "waiting", "signing": "signing…", "done": "signed"}
 
 
 @st.fragment(run_every=1.0)
-def _prepare_live_body(h: driver.LabHandle) -> None:
+def _prepare_live_body(h: driver.LabHandle, s: lab_guide.State | None = None, error: str = "") -> None:
     """Polls the Prepare job once a second and redraws the monitor. Hands over when the job ends."""
     job = prepare_job.status(h)
     if job.get("state") not in prepare_job.ACTIVE_STATES:
@@ -306,6 +309,8 @@ def _prepare_live_body(h: driver.LabHandle) -> None:
     started = float(job.get("started") or time.time())
     live = prepare_job.live_state(prepare_job.events(h), expected=job.get("scenarios"))
     elapsed = time.time() - started
+    if s is not None:  # the lab map above blinks the tier being signed
+        live_map.beacon(live_map.TOPOLOGY, live_map.lab(s, signing=live, error=error))
 
     if not live["scenarios"]:
         st.progress(0.0, text=f"Starting the signing container… {_clock(elapsed)}")
@@ -361,9 +366,12 @@ def _prepare_live_body(h: driver.LabHandle) -> None:
         st.rerun()
 
 
-def prepare_live_panel(h: driver.LabHandle) -> None:
+def prepare_live_panel(h: driver.LabHandle, stt: dict) -> None:
     st.markdown("### Signing live")
-    _prepare_live_body(h)
+    s = lab_state(h, stt)
+    with st.expander("How this lab maps to real-world DNS", expanded=True):
+        lab_map(h, s, stt, signing=prepare_job.live_state(prepare_job.events(h), expected=prepare_job.status(h).get("scenarios")))
+    _prepare_live_body(h, s, _map_error(stt))
 
 
 def setup_replay(h: driver.LabHandle, *, key: str) -> None:
@@ -411,13 +419,9 @@ def setup_overview(h: driver.LabHandle, stt: dict) -> None:
                 st.rerun()
 
     s = lab_state(h, stt)
-    with st.expander("How this lab maps to real-world DNS"):
-        try:
-            html = topology_view.render(h, s, error=str(stt.get("error") or stt.get("docker_problem") or ""))
-        except (OSError, yaml.YAMLError, KeyError, TypeError) as e:
-            st.warning(f"Cannot read the lab topology: {e}")
-        else:
-            _embed_html(html, height="content")
+    # Open once there is something to watch: signed zones or running servers.
+    with st.expander("How this lab maps to real-world DNS", expanded=bool(s.prepared or s.up)):
+        lab_map(h, s, stt)
 
     c = st.columns(4)
     c[0].metric("Images ready", f"{sum(imgs.values())} of {len(imgs) or 3}")
@@ -459,6 +463,22 @@ def setup_overview(h: driver.LabHandle, stt: dict) -> None:
     for name, ok in imgs.items():
         repo, _, tag = name.partition(":")
         st.write(("🟢" if ok else "🔴"), IMAGE_LABELS.get(repo, repo) + (f" · {tag}" if tag else ""))
+
+
+def _map_error(stt: dict) -> str:
+    return str(stt.get("error") or stt.get("docker_problem") or "")
+
+
+def lab_map(h: driver.LabHandle, s: lab_guide.State, stt: dict, *, signing: dict | None = None) -> None:
+    """The live lab map. It is drawn once; signing, Start and Stop update it through its beacon."""
+    error = _map_error(stt)
+    try:
+        html = topology_view.render(h, s, error=error, live=live_map.lab(s, signing=signing, error=error),
+                                    beacon=f"co-live-{live_map.TOPOLOGY}")
+    except (OSError, yaml.YAMLError, KeyError, TypeError) as e:
+        st.warning(f"Cannot read the lab topology: {e}")
+    else:
+        _embed_html(html, height="content")
 
 
 def _container_table(s: lab_guide.State) -> None:
@@ -589,7 +609,7 @@ def lab_body(h: driver.LabHandle, stt: dict) -> None:
     if prepare_job.is_running(h):
         # Signing is in progress: show it live. The other tabs describe the previous Prepare, so they
         # wait until it ends (the page reruns by itself and opens the replay).
-        prepare_live_panel(h)
+        prepare_live_panel(h, stt)
         return
     # Overview stays first: it says what is signed, what Start launches and what to do next.
     overview, zones, replay, results = st.tabs(["Overview", "Zones", "Signing replay", "Results"])

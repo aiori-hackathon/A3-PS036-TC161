@@ -120,7 +120,7 @@ def test_topology_overview_keeps_visual_and_container_details_collapsed(monkeypa
 
 
 @pytest.mark.parametrize("running", [False, True])
-def test_offline_operations_depiction_is_collapsed_before_and_during_a_run(monkeypatch, running):
+def test_offline_operations_depiction_is_collapsed_before_and_open_during_a_run(monkeypatch, running):
     import streamlit as st
     from live_lab.ui import benchmark_offline as offline
     from streamlit.testing.v1 import AppTest
@@ -138,7 +138,7 @@ def test_offline_operations_depiction_is_collapsed_before_and_during_a_run(monke
     at = AppTest.from_function(page).run()
     assert not at.exception, [e.message for e in at.exception]
     expander = next(e for e in at.expander if e.label == "How offline code maps to DNS operations")
-    assert not expander.proto.expanded
+    assert expander.proto.expanded == running  # open while a run lights up its steps
     assert any(("Running benchmark" if running else "Planned run") in m.value for m in at.markdown)
     order = [element.type for element in at.main]
     assert order.index("expander") < order.index("markdown")
@@ -252,3 +252,77 @@ def test_resolve_tile_maps_old_names_and_ignores_unknown_steps():
     assert common.resolve_tile("simulated", "query") == ("simulated", "live")
     assert common.resolve_tile("setup") == ("setup", None)
     assert common.resolve_tile("does-not-exist") == ("home", None)
+
+
+def _lab_state(up=False, prepared=True, **kw):
+    from live_lab import lab_guide
+    names = (("client", "eco-client"), ("unbound", "eco-unbound"), ("root", "eco-root"),
+             ("tld-test", "eco-tld-test"), ("sld1", "eco-sld1"))
+    return lab_guide.State(images=True, prepared=prepared, signed=("mtl",) if prepared else (),
+                           containers=tuple(lab_guide.Container(s, n, s, up) for s, n in names), **kw)
+
+
+def test_lab_map_blinks_the_tier_being_signed():
+    from live_lab import live_map
+    signing = {"current": "mtl", "pending": ["ecdsa"], "scenarios": [{
+        "scenario": "mtl", "done": 4, "total": 6,
+        "tiers": {"sld": {"total": 4, "done": 4, "signing": 0}, "tld": {"total": 1, "done": 0, "signing": 1},
+                  "root": {"total": 1, "done": 0, "signing": 0}}}]}
+    live = live_map.lab(_lab_state(prepared=False), signing=signing)
+    assert live["phase"] == "signing"
+    assert {r: n["s"] for r, n in live["nodes"].items()} == {
+        "client": "todo", "resolver": "todo", "root": "todo", "tld": "working", "leaf": "signed"}
+    steps = {s["k"]: s for s in live["steps"]}
+    assert steps["sign"]["s"] == "working" and "4 of 6" in steps["sign"]["d"] and "ecdsa" in steps["sign"]["d"]
+    assert steps["start"]["s"] == "todo" and steps["query"]["s"] == "todo"
+
+
+def test_lab_map_start_running_and_restart():
+    from live_lab import live_map
+    starting = live_map.lab(_lab_state(), phase="starting")
+    assert {n["s"] for n in starting["nodes"].values()} == {"working"}
+    assert next(s for s in starting["steps"] if s["k"] == "start")["s"] == "working"
+    running = live_map.lab(_lab_state(up=True, active="mtl"))
+    assert running["phase"] == "running" and {n["s"] for n in running["nodes"].values()} == {"done"}
+    assert next(s for s in running["steps"] if s["k"] == "query") == {
+        "k": "query", "t": "Query", "s": "ready", "d": "answers with mtl"}
+    outdated = live_map.lab(_lab_state(up=True, outdated=True))
+    assert outdated["nodes"]["root"]["s"] == "warn" and outdated["nodes"]["client"]["s"] == "done"
+    signed = live_map.lab(_lab_state())
+    assert signed["nodes"]["leaf"]["s"] == "signed" and signed["nodes"]["resolver"]["s"] == "todo"
+    unknown = live_map.lab(_lab_state(docker=False))
+    assert {n["s"] for n in unknown["nodes"].values()} == {"unknown"}
+
+
+@pytest.mark.parametrize("state,running,snap,steps,boxes", [
+    ({}, False, None, ["todo"] * 7, {"mtl": "todo", "env": "todo"}),
+    ({"state": "running"}, True, {"step": 4, "total": 7, "title": "Sign"},
+     ["done"] * 3 + ["working"] + ["todo"] * 3, {"env": "done", "mtl": "working", "analysis": "todo"}),
+    ({"state": "running"}, True, {"step": 6, "total": 7, "title": "Statistics"},
+     ["done"] * 5 + ["working", "todo"], {"mtl": "done", "artifacts": "done", "analysis": "working"}),
+    ({"state": "done"}, False, {"step": 7, "total": 7, "title": "Report"}, ["done"] * 7, {"openssl": "done"}),
+    ({"state": "cancelled"}, False, {"step": 4, "total": 7, "title": "Sign"},
+     ["done"] * 3 + ["warn"] + ["todo"] * 3, {"liboqs": "warn", "env": "done"}),
+    ({"state": "failed"}, False, {"step": 2, "total": 7, "title": "Gate"},
+     ["done", "error"] + ["todo"] * 5, {"mtl": "error", "workload": "todo"}),
+])
+def test_offline_picture_lights_the_runner_steps(state, running, snap, steps, boxes):
+    from live_lab import live_map
+    live = live_map.offline(state, snap, running=running)
+    assert [s["s"] for s in live["steps"]] == steps
+    for box, expected in boxes.items():
+        assert live["boxes"][box] == expected, box
+
+
+def test_beacon_is_hidden_and_escaped():
+    from streamlit.testing.v1 import AppTest
+
+    def page():
+        from live_lab import live_map
+        live_map.beacon("topology", {"note": "a \"quoted\" <b>note</b>"})
+
+    at = AppTest.from_function(page).run()
+    assert not at.exception
+    html = at.markdown[0].value
+    assert 'id="co-live-topology"' in html and "hidden" in html
+    assert "<b>" not in html and "&quot;" in html

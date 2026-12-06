@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
@@ -11,7 +10,9 @@ import yaml
 from live_lab import driver, lab_guide
 
 
-def render(h: driver.LabHandle, state: lab_guide.State, *, error: str = "") -> str:
+def render(h: driver.LabHandle, state: lab_guide.State, *, error: str = "", live: dict | None = None,
+           beacon: str = "") -> str:
+    """The page, with the container snapshot and, for the live picture, its state and the beacon id to follow."""
     services = {}
     if h.compose.is_file():
         services = yaml.safe_load(h.compose.read_text(encoding="utf-8"))["services"]
@@ -34,7 +35,7 @@ def render(h: driver.LabHandle, state: lab_guide.State, *, error: str = "") -> s
     payload = {
         "embedded": True, "containers": containers, "active": state.active,
         "other": list(state.other), "error": error,
-        "checked": datetime.now(timezone.utc).strftime("%H:%M:%S UTC"),
+        "live": live, "beacon": beacon,
     }
     # The JSON sits inside a script element; configuration must not be able to close it.
     data = json.dumps(payload).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")

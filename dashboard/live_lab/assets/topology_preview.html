@@ -66,6 +66,24 @@
     .takeaways p { font-size:13px; }
     .takeaways strong { color:var(--ink); }
     noscript { display:block; padding:20px; color:#e9c88b; }
+    /* Live state (embedded in the dashboard): boxes blink while working and go green when done; wires flow while running. */
+    #docker .node .box { transition:fill .4s, stroke .4s; }
+    #docker .node.s-working .box { stroke:#e0ad4c; animation:node-blink 1s ease-in-out infinite; }
+    #docker .node.s-done .box { stroke:#6fb893; fill:#1b2a22; }
+    #docker .node.s-signed .box { stroke:#7fa6d6; fill:#1d2533; }
+    #docker .node.s-warn .box { stroke:#e0c381; fill:#2a2618; }
+    #docker .node.s-error .box, #docker .node.s-unknown .box { stroke:#e0646a; fill:#2b1b1c; }
+    @keyframes node-blink { 0%,100% { fill:#23252a; } 50% { fill:#4b3b18; } }
+    .dot { fill:#4a4f59; }
+    .s-working .dot { fill:#e0ad4c; animation:dot-blink .8s steps(2,start) infinite; }
+    .s-done .dot { fill:#6fb893; } .s-signed .dot { fill:#7fa6d6; } .s-warn .dot { fill:#e0c381; }
+    .s-error .dot, .s-unknown .dot { fill:#e0646a; }
+    @keyframes dot-blink { to { visibility:hidden; } }
+    .s-done .status { fill:#8fbfa6; } .s-signed .status { fill:#9fbbe0; } .s-working .status { fill:#e8c27a; }
+    .s-warn .status { fill:#e0c381; } .s-error .status, .s-unknown .status { fill:#ec9a9e; }
+    #docker.flowing .wire { stroke:#5f9c7d; stroke-dasharray:7 6; animation:wire-flow 1.2s linear infinite; }
+    @keyframes wire-flow { to { stroke-dashoffset:-13; } }
+    @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
     @media (max-width:760px) {
       main { padding:20px 14px; }
       .panes, .takeaways, .detail-grid { grid-template-columns:1fr; }
@@ -164,7 +182,8 @@
   if (state.embedded) {
     document.body.classList.add("embedded");
     document.getElementById("lab-caption").textContent =
-      `Container snapshot at ${state.checked}. Use sidebar Refresh to update.`;
+      state.live ? "This lab's containers, following signing, Start and Stop as they happen."
+        : "Container snapshot. Use sidebar Refresh to update.";
     document.getElementById("lab-footer").textContent =
       "Internal Docker bridge; no Internet DNS. Benchmarks use tc netem to model delay and loss; interactive Start does not apply those profiles. Running means the container process is up, not that a DNS lookup succeeded.";
     if (state.error) document.getElementById("lab-caption").textContent = `Status unavailable: ${state.error}`;
@@ -264,6 +283,7 @@
       group.append(svgElement("rect", {class: "box", width: 170, height: 68, rx: 10}));
       group.append(svgElement("use", {href: `#${pane === "world" ? role.icon : "container"}`,
         x: 10, y: 12, width: 27, height: 27, class: "icon", "aria-hidden": "true"}));
+      if (live) group.append(svgElement("circle", {class: "dot", cx: 158, cy: 12, r: 4.5}));
       group.append(svgElement("text", {x: 44, y: 27}, labels[0]));
       group.append(svgElement("text", {x: 10, y: live ? 45 : 54, class: "sub"}, labels[1]));
       if (live) {
@@ -351,6 +371,52 @@
     }
   }
   selectRole("resolver");
+
+  // ── Live state: the dashboard rewrites a hidden beacon in the page; this picture reads it twice a second. ──
+  function applyLive(live) {
+    if (!live || !state.embedded) return;
+    for (const node of document.querySelectorAll("#docker .node")) {
+      const info = (live.nodes || {})[node.dataset.role];
+      if (!info) continue;
+      node.classList.remove(...[...node.classList].filter(c => c.startsWith("s-")));
+      node.classList.add(`s-${info.s}`);
+      const status = node.querySelector(".status");
+      if (status && info.d) status.textContent = info.d;
+    }
+    document.getElementById("docker").classList.toggle("flowing", live.phase === "running");
+  }
+  applyLive(state.live);
+  if (state.embedded && state.beacon) {
+    let last = null;
+    setInterval(() => {
+      let raw = null;
+      try { const el = window.parent.document.getElementById(state.beacon); raw = el && el.getAttribute("data-s"); }
+      catch (e) { return; }
+      if (raw && raw !== last) { last = raw; try { applyLive(JSON.parse(raw)); } catch (e) { /* keep the last state */ } }
+    }, 500);
+  }
+
+</script>
+<style>
+  /* The frame is fitted to the content (below), so the page never scrolls inside it: no second scrollbar. flow-root keeps
+     the first and last margins inside the body, so its height is the whole content's height. */
+  html, body { overflow:hidden; }
+  body { display:flow-root; }
+</style>
+<script>
+  // Streamlit sizes this frame from the page's scroll height, which never drops below the frame's own height: closing a
+  // section left an empty gap. The frame is fitted to the content here whenever the content changes size. It is measured
+  // from the body, without shrinking the frame first, which would shorten the page and lose the reader's scroll position.
+  (function () {
+    let frame = null;
+    try { frame = window.frameElement; } catch (e) { return; }
+    if (!frame) return;
+    function fit() {
+      const need = Math.ceil(document.body.getBoundingClientRect().height);
+      if (need > 0 && frame.style.height !== need + "px") frame.style.height = need + "px";
+    }
+    new ResizeObserver(fit).observe(document.body);
+  })();
 </script>
 </body>
 </html>
