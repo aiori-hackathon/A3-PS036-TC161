@@ -520,22 +520,28 @@ def _apply_ui_config(h: driver.LabHandle) -> str | None:
 # The dashboard is laid out for a 1536 x 864 window (a laptop at 125% scaling). A larger window shows the same layout
 # enlarged as one picture: sidebar, text, cards and the gaps between them grow together, limited by the height so nothing
 # has to scroll. Smaller windows keep the normal responsive layout.
+# The zoom is put on the app (#root), never on the whole page: dropdown menus, popovers and tooltips live outside the app
+# and are placed in screen pixels, so under a page-wide zoom they opened in the wrong place or off the screen, and the
+# dropdowns looked dead. Only their contents are enlarged, which keeps them where they are placed. The scrolling area is
+# sized in screen heights, which the zoom would enlarge too: it is divided back, or its lower part would be out of reach.
 _FIT_SCRIPT = """<script>
 (function () {
   const doc = window.parent.document;
   const frame = window.frameElement, slot = frame && frame.closest("[data-testid='stElementContainer']");
   if (slot) Object.assign(slot.style, { position: "absolute", height: "0", overflow: "hidden" });
-  if (doc.getElementById("co-fit")) return;
+  if (doc.getElementById("co-fit2")) return;
   // Installed into the page itself: this frame is replaced when Streamlit redraws, the page is not.
   const s = doc.createElement("script");
-  s.id = "co-fit";
+  s.id = "co-fit2";
   // It also looks every second, because a window moved to another screen does not always report a resize.
-  // The scrolling area is sized in screen heights, which the zoom would enlarge too: it is divided back, or its lower part
-  // would sit below the window, out of reach.
-  s.textContent = "(function(){var W=1536,H=864,d=document.documentElement,c=document.createElement('style');c.id='co-fit-css';"
-    + "document.head.appendChild(c);function fit(){var z=Math.min(innerWidth/W,innerHeight/H),"
-    + "v=z>1.01?String(Math.round(z*1000)/1000):'';if(d.style.zoom===v)return;d.style.zoom=v;"
-    + "c.textContent=v?'[data-testid=stMain]{height:calc(100dvh / '+v+') !important;max-height:calc(100dvh / '+v+') !important}':'';}"
+  // A tab still running the earlier page-wide version is overridden: its zoom is cancelled and its height rule emptied.
+  s.textContent = "(function(){var W=1536,H=864,o=document.getElementById('co-fit-css'),c=document.createElement('style');"
+    + "c.id='co-fit2-css';if(o)o.textContent='';document.head.appendChild(c);"
+    + "var F='body>:not(#root):not(#co-robot-root) [style*=fixed][style*=translate]>*';"
+    + "function fit(){var z=Math.min(innerWidth/W,innerHeight/H),v=z>1.01?String(Math.round(z*1000)/1000):'';"
+    + "if(c.dataset.z===v)return;c.dataset.z=v;c.textContent='html{zoom:normal !important}'+(v?'#root,#co-robot-root,'+F"
+    + "+'{zoom:'+v+'}[data-testid=stSelectboxVirtualDropdown]>*{width:calc(var(--trigger-width) / '+v+') !important}'"
+    + "+'[data-testid=stMain]{height:calc(100dvh / '+v+') !important;max-height:calc(100dvh / '+v+') !important}':'');}"
     + "addEventListener('resize',fit);setInterval(fit,1000);fit();})();";
   doc.head.appendChild(s);
 })();

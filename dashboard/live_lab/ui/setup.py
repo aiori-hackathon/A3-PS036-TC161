@@ -116,7 +116,8 @@ def _get_controls(h: driver.LabHandle, *, mode: str, stack: str, ok: bool, key: 
     verb = "Pull" if pull else "Build"
     label = f"{verb} again" if ok else f"{verb} {'image' if mode == 'offline' else 'images'}"
     if st.button(label, key=f"get_{key}", type="secondary" if ok else "primary",
-                 disabled=bool(suite_mod.running_suite() or (pull and not (registry or "").strip()))):
+                 disabled=bool(suite_mod.running_suite() or image_job.is_running()
+                               or (pull and not (registry or "").strip()))):
         _start(h, "pull" if pull else "build", stack, mode, registry)
 
 
@@ -142,9 +143,15 @@ def prerequisite(h: driver.LabHandle, track: str, stt: dict) -> bool:
                         + " · ".join(f"`{s.ref}`" for s in rows))
         return ok
     if image_job.is_running():
-        with box(f"node_{track}"):
-            _job_body()
-        return False
+        job = image_job.status()
+        if _job_is_for(job, mode, h.stack):
+            with box(f"node_{track}"):
+                _job_body()
+            return False
+        # Another page's images are building: say so in one line and leave this page usable.
+        st.caption(f"⏳ {'Pulling' if job.get('action') == 'pull' else 'Building'} "
+                   f"{images.MODE_TITLE[job.get('mode', 'all')].lower()} images for "
+                   f"{driver.stack_label(job.get('stack') or '')} in the background; its log is on that page.")
     with box(f"node_{track}"):
         if track == "simulated":
             version_col, state_col, manage_col = st.columns([3, 7, 2], vertical_alignment="center")
@@ -172,6 +179,13 @@ def prerequisite(h: driver.LabHandle, track: str, stt: dict) -> bool:
                 st.caption("; ".join(problems))
             _get_controls(h, mode=mode, stack=stack, ok=False, key=track)
     return ok
+
+
+def _job_is_for(job: dict, mode: str, stack: str) -> bool:
+    """Whether the running build or pull makes the images this page needs."""
+    if job.get("mode", "all") not in (mode, "all"):
+        return False
+    return mode == "offline" or (job.get("stack") or stack) == stack
 
 
 def _chip_for(rows: list[images.ImageStatus]) -> str:
