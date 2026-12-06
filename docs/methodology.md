@@ -234,7 +234,7 @@ With few trials it is itself uncertain (see the coverage table above).
 
 ### 6.4 Evolving zone: MTL on a series that keeps growing
 
-The dashboard shows this experiment as **Compare → Zone updates**, in operations terms (records changed per update, re-sign time, stale resolver cache).
+The dashboard shows this experiment as **Compare → Zone updates**, in operations terms (records changed per update, re-sign time, signature bytes per answer). The run's report has the rest.
 
 Signing a whole zone once is MTL's best case. A real zone changes, so the experiment in `src/cipherops/evolution.py`
 (`mtlbench evolve` and `evolve-direct`) starts from each dataset, then runs rounds in which **k** RRsets change

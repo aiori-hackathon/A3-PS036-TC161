@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 import streamlit as st
 
-from live_lab import driver, images, minimal
+from live_lab import driver, images, lab_guide, minimal
+from live_lab import glossary as gl
 
 ROOT = Path(__file__).resolve().parents[3]
 ECO_DIR = ROOT / "ecosystem"
@@ -41,32 +43,31 @@ TILES = {
     "offline": {
         "icon": "⏱️",
         "title": "Offline benchmark",
-        "pitch": "Signing, verification and message sizes, timed on one pinned core with no network.",
+        "pitch": "Time signing and verification for every algorithm on one dedicated CPU core, with no network.",
         "cta": "Open",
     },
     "simulated": {
         "icon": "🧪",
         "title": "Simulated lab",
-        "pitch": "Live lab (sign, start, query, packets) plus an independent suite benchmark on the same images.",
+        "pitch": "Run real DNS servers from root to leaf and watch signed answers travel.",
         "cta": "Open",
     },
     "compare": {
         "icon": "⚖️",
         "title": "Compare",
-        "pitch": "Algorithms, runs and zone updates side by side.",
+        "pitch": "See what MTL saves, algorithm by algorithm and run by run.",
         "cta": "Open",
     },
     "learn": {
         "icon": "📖",
         "title": "Learn",
-        "pitch": "Why DNSSEC needs MTL, what the benchmark measures and why in two modes, and what an operator does "
-                 "differently.",
+        "pitch": "Why quantum-safe signatures strain DNS and how MTL helps, in short animations.",
         "cta": "Open",
     },
     "adopt": {
         "icon": "🔌",
         "title": "Adoption",
-        "pitch": "Ready-made paths: Verisign MTL modes, PowerDNS auth, or custom pins — build images and run.",
+        "pitch": "Pick a ready-made MTL setup, on Verisign's DNS servers or PowerDNS, and run it yourself.",
         "cta": "Open",
     },
     "setup": {
@@ -116,6 +117,11 @@ def _chip(text: str, kind: str = "idle") -> str:
     return f'<span class="co-chip co-{kind}">{text}</span>'
 
 
+def box(name: str):
+    """A bordered card in the same style as Home's; ``name`` must be unique on the page."""
+    return st.container(border=True, key=f"co_box_{name}")
+
+
 def _hint(text: str) -> None:
     """Sidebar explanation. Shown while Help text is on, which is the default."""
     if st.session_state.get("show_help"):
@@ -142,21 +148,20 @@ def _bootstrap_cfg_from_disk() -> None:
     inferred = driver.infer_ui_from_disk()
     if not inferred:
         return
-    store = _store()
-    for key in ("stack", "zone_size", "scenarios"):
-        if key in inferred and key not in store:
-            store[key] = inferred[key]
-    # Seed widget keys before first sb() draw so selectboxes do not snap to DEFAULT_STACK.
-    if "stack" in inferred and "w_stack" not in st.session_state:
-        st.session_state.w_stack = inferred["stack"]
-    if "zone_size" in inferred and "w_zone_size" not in st.session_state:
-        st.session_state.w_zone_size = inferred["zone_size"]
-    if "scenarios" in inferred and "w_scenarios" not in st.session_state:
-        st.session_state.w_scenarios = list(inferred["scenarios"])
+    for key in ("stack", "zone_size", "scenarios", "key_scheme"):
+        if key in inferred and key not in _store():
+            set_cfg(key, inferred[key])
 
 
 def cfg(name: str, default=None):
     return _store().get(name, default)
+
+
+def set_cfg(name: str, value) -> None:
+    """Change a setting from code. Its widget is forgotten, not set: sb() then seeds it in the run that draws it, which is
+    the only way the browser takes the new value. Set earlier, the browser keeps its old choice and sends that back."""
+    _store()[name] = value
+    st.session_state.pop(f"w_{name}", None)
 
 
 def sb(fn, name: str, default, *args, options=None, **kw):
@@ -228,7 +233,7 @@ def _status(h: driver.LabHandle) -> dict:
     try:
         return driver.status(h)
     except Exception as e:  # noqa: BLE001
-        return {"error": str(e)[:300], "images": {}, "containers": {}, "prepared": False, "active": None}
+        return {"error": str(e)[:300], "docker_problem": driver.docker_problem(), "images": {}, "containers": {}, "prepared": False, "active": None}
 
 
 def images_ready(stt: dict, mode: str) -> bool:
@@ -266,6 +271,12 @@ def _scenario_list(h: driver.LabHandle) -> list[str]:
         ordered = [s for s in chosen if s in on_disk]
         return ordered + [s for s in on_disk if s not in ordered]
     return chosen
+
+
+def lab_state(h: driver.LabHandle, stt: dict) -> lab_guide.State:
+    """What the Live lab is doing now, as the Overview and Chitti tell it."""
+    return lab_guide.read(h, stt, images=images_ready(stt, "simulated"), ticked=[str(s) for s in (cfg("scenarios") or [])],
+                          shape=_shape()[0], visitor=minimal.enabled())
 
 
 def track_steps(track: str) -> tuple:
@@ -321,41 +332,76 @@ def step_bar(track: str, done: dict[str, bool]) -> str:
                     label_visibility="collapsed")
 
 
-def _go(mode: str, step: str | None = None) -> None:
-    mode, step = resolve_tile(mode, step)
+_PANEL_KEY = "live_lab_focus"           # Live lab's open panel: prepare or query
+_URL_NAMES = ("tile", "step", "panel")
+
+
+def _default_panel() -> str:
+    return "query" if minimal.enabled() else "prepare"
+
+
+def _place() -> tuple:
+    """(mode, step, panel) of what is open now. Each place has its own address, so the browser's Back button works."""
+    mode = st.session_state.nav
+    step = current_step(mode) if mode in TRACKS else None
+    panel = st.session_state.get(_PANEL_KEY, _default_panel()) if (mode, step) == ("simulated", "live") else None
+    return mode, step, panel
+
+
+def _url() -> dict[str, str]:
+    return {name: st.query_params[name] for name in _URL_NAMES if name in st.query_params}
+
+
+def _place_of(url: dict[str, str]) -> tuple:
+    mode, step = resolve_tile(url.get("tile", "home"), url.get("step"))
+    panel = None
+    if (mode, step) == ("simulated", "live"):
+        panel = url.get("panel") if url.get("panel") in ("prepare", "query") else _default_panel()
+    return mode, step, panel
+
+
+def _write_url() -> None:
+    """Put the open place in the address bar, in one go: every separate change would be a stop for the Back button."""
+    mode, step, panel = _place()
+    url = {} if mode == "home" else {"tile": mode}
+    if step:
+        url["step"] = step
+    if panel and panel != _default_panel():
+        url["panel"] = panel
+    if url != _url():
+        others = {k: st.query_params.get_all(k) for k in st.query_params if k not in _URL_NAMES}
+        st.query_params.from_dict({**others, **url})
+    st.session_state.nav_url = url
+
+
+def _open(place: tuple) -> None:
+    mode, step, panel = place
     st.session_state.nav = mode
     if step:
         st.session_state[step_key(mode)] = step
-    try:
-        if mode == "home":
-            for name in ("tile", "step"):
-                if name in st.query_params:
-                    del st.query_params[name]
-        else:
-            st.query_params["tile"] = mode
-            if step:
-                st.query_params["step"] = step
-            elif "step" in st.query_params:
-                del st.query_params["step"]
-    except Exception:  # noqa: BLE001
-        pass
+    if panel:
+        st.session_state[_PANEL_KEY] = panel
+
+
+def _go(mode: str, step: str | None = None) -> None:
+    _open((*resolve_tile(mode, step), None))
+    _write_url()
 
 
 def _init_nav() -> None:
-    if "nav" in st.session_state:
-        return
-    tile, step = "home", None
-    try:
-        tile, step = st.query_params.get("tile", "home"), st.query_params.get("step")
-    except Exception:  # noqa: BLE001
-        pass
-    requested = (tile, step)
-    mode, step = resolve_tile(tile, step)
-    st.session_state.nav = mode
-    if step:
-        st.session_state[step_key(mode)] = step
-    if minimal.enabled() and requested != (mode, step):
-        _go(mode, step)  # the address bar shows the page actually opened, not a refused one
+    """Open what the address says on the first visit and after the browser's Back or Forward; otherwise keep the address in
+    step with what was clicked on the page."""
+    url = _url()
+    if "nav" not in st.session_state:
+        _open(_place_of(url))
+        st.session_state.nav_url = url
+        if minimal.enabled() and (url.get("tile", "home"), url.get("step")) != _place()[:2]:
+            _write_url()  # the address bar shows the page actually opened, not a refused one
+    elif url != st.session_state.get("nav_url", url):
+        _open(_place_of(url))
+        st.session_state.nav_url = url
+    elif _place() != _place_of(url):
+        _write_url()
 
 
 PROFILE_FIELDS = (
@@ -472,13 +518,51 @@ def _apply_ui_config(h: driver.LabHandle) -> str | None:
     return None
 
 
-def _embed_html(html: str, height: int | str = "content") -> None:
-    """Show a self-contained HTML page in an iframe (``st.iframe`` on current Streamlit)."""
-    if hasattr(st, "iframe"):
-        st.iframe(html, height=height)
-    else:  # older Streamlit: needs a fixed height
-        import streamlit.components.v1 as components
-        components.html(html, height=int(height) if isinstance(height, int) else 780)
+# The dashboard is laid out for a 1536 x 864 window (a laptop at 125% scaling). A larger window shows the same layout
+# enlarged as one picture: sidebar, text, cards and the gaps between them grow together, limited by the height so nothing
+# has to scroll. Smaller windows keep the normal responsive layout.
+# The zoom is put on the app (#root), never on the whole page: dropdown menus, popovers and tooltips live outside the app
+# and are placed in screen pixels, so under a page-wide zoom they opened in the wrong place or off the screen, and the
+# dropdowns looked dead. Only their contents are enlarged, which keeps them where they are placed. The scrolling area is
+# sized in screen heights, which the zoom would enlarge too: it is divided back, or its lower part would be out of reach.
+_FIT_SCRIPT = """<script>
+(function () {
+  const doc = window.parent.document;
+  const frame = window.frameElement, slot = frame && frame.closest("[data-testid='stElementContainer']");
+  if (slot) Object.assign(slot.style, { position: "absolute", height: "0", overflow: "hidden" });
+  if (doc.getElementById("co-fit3")) return;
+  // Installed into the page itself: this frame is replaced when Streamlit redraws, the page is not.
+  const s = doc.createElement("script");
+  s.id = "co-fit3";
+  // It also looks every second, because a window moved to another screen does not always report a resize.
+  // A tab still running an earlier version is overridden: its zoom is cancelled and its rules emptied.
+  // The help mark of a checkbox or switch sits inside its label, and the switch flips on a press anywhere in the label:
+  // presses and clicks on the help mark are kept from it, and the help still opens on hover.
+  s.textContent = "(function(){var W=1536,H=864,o=document.getElementById('co-fit-css'),o2=document.getElementById('co-fit2-css'),"
+    + "c=document.createElement('style');c.id='co-fit3-css';if(o)o.textContent='';if(o2){o2.id='';o2.textContent='';}"
+    + "['pointerdown','pointerup','mousedown','mouseup','touchstart','touchend','click'].forEach(function(n){"
+    + "document.addEventListener(n,function(e){var t=e.target;if(t&&t.closest&&t.closest('label [data-testid=stTooltipIcon]')){"
+    + "e.stopPropagation();if(n==='click')e.preventDefault();}},true);});"
+    + "document.head.appendChild(c);"
+    + "var F='body>:not(#root):not(#co-robot-root) [style*=fixed][style*=translate]>*';"
+    + "function fit(){var z=Math.min(innerWidth/W,innerHeight/H),v=z>1.01?String(Math.round(z*1000)/1000):'';"
+    + "if(c.dataset.z===v)return;c.dataset.z=v;c.textContent='html{zoom:normal !important}'+(v?'#root,#co-robot-root,'+F"
+    + "+'{zoom:'+v+'}[data-testid=stSelectboxVirtualDropdown]>*{width:calc(var(--trigger-width) / '+v+') !important}'"
+    + "+'[data-testid=stMain]{height:calc(100dvh / '+v+') !important;max-height:calc(100dvh / '+v+') !important}':'');}"
+    + "addEventListener('resize',fit);setInterval(fit,1000);fit();})();";
+  doc.head.appendChild(s);
+})();
+</script>"""
+
+
+def fit_to_screen() -> None:
+    """Enlarge the whole page on large screens so it looks like the reference window (see ``_FIT_SCRIPT``)."""
+    _embed_html(_FIT_SCRIPT, height=1)
+
+
+def _embed_html(html: str, height: int | Literal["content", "stretch"] = "content") -> None:
+    """Show a self-contained HTML page in an iframe."""
+    st.iframe(html, height=height)
 
 
 # ─────────────────────────── page chrome ───────────────────────────
@@ -498,7 +582,7 @@ def _lab_strip(h: driver.LabHandle, stt: dict, *, mode: str = "setup") -> None:
     if r["running"]:
         run_chip = _chip("Lab running", "ok")
     elif r.get("other_running"):
-        run_chip = _chip("Other size running", "warn")
+        run_chip = _chip("Another lab is running", "warn")
     else:
         run_chip = _chip("Lab stopped", "idle")
     chips = [
@@ -519,6 +603,12 @@ def _page_header(mode: str, h: driver.LabHandle, stt: dict) -> None:
         _lab_strip(h, stt, mode=mode)
 
 
+def _go_prepare() -> None:
+    """Open Live lab on its Prepare panel; the panel is remembered, so going to the step alone can leave Query open."""
+    st.session_state["live_lab_focus"] = "prepare"
+    _go("simulated", "live")
+
+
 def _gate(stt: dict, what: str) -> bool:
     """True when the lab is ready; otherwise explain what is missing and offer a way to fix it."""
     r = readiness(stt)
@@ -534,7 +624,7 @@ def _gate(stt: dict, what: str) -> bool:
     if not r["images"]:
         st.caption("Get the lab images in the panel at the top of the page.")
     else:
-        st.button("Go to Live lab", on_click=_go, args=("simulated", "live"), key=f"gate_{what}", type="primary")
+        st.button("Go to Prepare and start the lab", on_click=_go_prepare, key=f"gate_{what}", type="primary")
     return False
 
 
@@ -547,7 +637,7 @@ chrome_bar = None
 
 def _sidebar_brand(mode: str) -> None:
     st.sidebar.markdown(
-        '<div class="co-sb-brand"><div class="co-sb-name">Cipherops</div>'
+        '<div class="co-sb-brand"><div class="co-sb-name">CipherOps</div>'
         '<div class="co-sb-tag">MTL DNSSEC Lab</div></div>',
         unsafe_allow_html=True,
     )
@@ -555,6 +645,10 @@ def _sidebar_brand(mode: str) -> None:
         st.sidebar.button("← Home", on_click=_go, args=("home",), key="sb_home", width="stretch")
     st.sidebar.toggle("Help text", value=True, key="show_help",
                       help="Show the explanations next to each control.")
+    from live_lab import bot  # noqa: PLC0415  (only for the switch below)
+    if bot.enabled():
+        st.sidebar.toggle("Chitti speaks up", value=True, key="co_bot_speaks",
+                          help="When off, Chitti stays quiet until you click it. It still answers your questions.")
     if chrome_bar is not None:
         chrome_bar()  # optional; About + maximize normally live in the header band
     st.sidebar.markdown("---")
@@ -572,3 +666,26 @@ def _warn_unvalidated(stack: str, scenarios) -> None:
             f"On **{driver.stack_label(stack)}**, {', '.join(bad)} is not validated by the resolver "
             f"(SERVFAIL), so it cannot be compared with MTL here. "
             f"Use **{driver.stack_label('draft06')}** for the MTL vs non-MTL comparison, or untick it.")
+
+
+def load_strip(load: dict | None, work: str, cpu_model: str = "") -> None:
+    """One row: host CPU and memory, then the CPU and memory of the part being measured (``bench`` or ``resolver``).
+
+    Draws nothing for a run that did not record them."""
+    if not load:
+        return
+    cores = f"{load['host_cpus']} cores" if load.get("host_cpus") else ""
+    where = " · ".join(x for x in (cpu_model if cpu_model not in ("—", "unavailable") else "", cores) if x)
+    st.markdown("**Host load during the measurement**" + (f" · {where}" if where else ""))
+    gib = 1024 ** 3
+    mem = load.get("work_mem_peak")
+    quiet = {"delta_color": "off", "delta_arrow": "off"}
+    m = st.columns(4)
+    m[0].metric(gl.label("host_cpu"), f"{load['host_cpu_mean']:.0f}%", f"peak {load['host_cpu_peak']:.0f}%",
+                help=gl.tip("host_cpu"), **quiet)
+    m[1].metric(gl.label("host_memory"), f"{load['host_mem_peak'] / gib:.1f} GiB",
+                f"of {load['host_mem_total'] / gib:.1f} GiB", help=gl.tip("host_memory"), **quiet)
+    m[2].metric(gl.label(f"{work}_cpu"), f"{load['work_cpu_mean']:.0f}%", f"peak {load['work_cpu_peak']:.0f}%",
+                help=gl.tip(f"{work}_cpu"), **quiet)
+    m[3].metric(gl.label(f"{work}_memory"), "—" if mem is None else f"{mem / 1024 ** 2:.0f} MiB", "peak",
+                help=gl.tip(f"{work}_memory"), **quiet)

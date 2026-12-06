@@ -22,13 +22,14 @@ ECO = REPO / "ecosystem"
 DEFAULT_CONFIG = "configs/_dashboard.yaml"
 DEFAULT_STACK = "draft06"
 # Prefer this order in the UI; only stacks with ecosystem/stacks/<name>.env are shown.
-STACK_CHOICES = ("draft06", "latest")
+STACK_CHOICES = ("draft06", "latest", "ietf127")
 # Prepare key scheme (lives here so Streamlit reload of driver does not circular-import it from lab).
 KEY_SCHEMES = ("csk", "ksk-zsk")
 # Short panel-facing names. Backend ids (draft06 / latest / …) stay unchanged for images and compose.
 STACK_LABELS = {
     "draft06": "Condensed MTL",
     "latest": "Always-full MTL",
+    "ietf127": "Newest Verisign (Nov 2026)",
     "powerdns-draft06": "PowerDNS · Condensed MTL",
 }
 STACK_BLURBS = {
@@ -36,11 +37,14 @@ STACK_BLURBS = {
                "Signs with SPHINCS+-SHA2-128s-simple, the pre-standard form of SLH-DSA; all scenarios validate",
     "latest": "Always-full MTL RRSIGs; FIPS 205 SLH-DSA (liboqs 0.16), same MTL commit as the offline harness. "
               "Plain SLH-DSA is not validated by its Unbound (SERVFAIL)",
+    "ietf127": "Verisign's 14 November 2026 code: the resolver says which ladders it has, and servers send a condensed "
+               "signature only when it can check it. FIPS 205 SLH-DSA (liboqs 0.16). On trial: not used for saved results yet",
 }
 # What the stack's signer, MTL library and resolver actually call in liboqs (read from the built binaries).
 STACK_PRIMITIVE = {
     "draft06": "SPHINCS+-SHA2-128s-simple (pre-standard form of SLH-DSA, liboqs 0.14), in ldns, MTL and Unbound",
     "latest": "SLH_DSA_PURE_SHA2_128S (FIPS 205, liboqs 0.16) in ldns and MTL; Unbound still names SPHINCS+",
+    "ietf127": "SLH_DSA_PURE_SHA2_128S (FIPS 205, liboqs 0.16) in ldns, MTL and Unbound",
 }
 MTL_FULL = 65050
 # Scenarios whose zones the stack's Unbound cannot validate. Seen on `latest`: Unbound logs "verify: Using PQ /
@@ -344,7 +348,7 @@ from live_lab.shapes import (  # noqa: E402,F401
     _TLD_RE, _int_list, _total_names, custom_shape, exact_rrsigs, format_duration, shape_for, shape_stats,
 )
 from live_lab.lab import (  # noqa: E402,F401
-    DIG_MAX_ARGS, DIG_PLAIN_FLAGS, DIG_VALUE_FLAGS, NAMES, SCENARIO_ALGS, STAT_KEYS, LabHandle,
+    DIG_MAX_ARGS, DIG_PLAIN_FLAGS, DIG_VALUE_FLAGS, NAMES, SCENARIO_ALGS, STAT_KEYS, LabHandle, docker_problem, is_up,
     _lab_name, _reclaim_fixed_lab_names, activate, capture_target, client_exec, compose_cmd,
     check_probe_args, container_logs, example_names, dig, dig_argv, dig_presets, down, flush, probe, prepare, prepare_command,
     prepare_container_name, query_presets, run_benchmark, sanitize_label, sign_trials, sld_server_ip,

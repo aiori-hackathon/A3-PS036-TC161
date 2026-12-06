@@ -1,29 +1,35 @@
 # The lab is dark only. The light slot uses the same colors, so the menu cannot switch it to a light page.
 
+[client]
+toolbarMode = "viewer"  # no Deploy button or developer menu
+
 [theme]
 base = "dark"
-primaryColor = "#ff4b4b"
-backgroundColor = "#0e1117"
-secondaryBackgroundColor = "#262730"
-textColor = "#fafafa"
+primaryColor = "#56688f"
+backgroundColor = "#151515"
+secondaryBackgroundColor = "#1d1d1d"
+textColor = "#c6c6c6"
 
 [theme.sidebar]
-backgroundColor = "#262730"
+backgroundColor = "#191919"
+secondaryBackgroundColor = "#121212"
 
 [theme.light]
-primaryColor = "#ff4b4b"
-backgroundColor = "#0e1117"
-secondaryBackgroundColor = "#262730"
-textColor = "#fafafa"
+primaryColor = "#56688f"
+backgroundColor = "#151515"
+secondaryBackgroundColor = "#1d1d1d"
+textColor = "#c6c6c6"
 
 [theme.light.sidebar]
-backgroundColor = "#262730"
+backgroundColor = "#191919"
+secondaryBackgroundColor = "#121212"
 
 [theme.dark]
-primaryColor = "#ff4b4b"
-backgroundColor = "#0e1117"
-secondaryBackgroundColor = "#262730"
-textColor = "#fafafa"
+primaryColor = "#56688f"
+backgroundColor = "#151515"
+secondaryBackgroundColor = "#1d1d1d"
+textColor = "#c6c6c6"
 
 [theme.dark.sidebar]
-backgroundColor = "#262730"
+backgroundColor = "#191919"
+secondaryBackgroundColor = "#121212"

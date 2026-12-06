@@ -8,16 +8,17 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from live_lab import compare_hub, driver, image_job, images, offline_job, minimal
+from live_lab import compare_hub, driver, image_job, images, live_map, offline_job, minimal
 from live_lab import glossary as gl
 from live_lab import suite as suite_mod
-from live_lab.ui.common import ROOT, _go, _store, activity, cfg, sb
+from live_lab.ui.common import ROOT, _embed_html, _go, _store, activity, box, cfg, load_strip, sb
 from live_lab.ui.compare_page import _cmp_offline_run
+from live_lab.ui.setup import _image_rows
 
 
-def offline_image_problem() -> str:
+def offline_image_problem(stt: dict) -> str:
     """Why the harness image cannot be used, or '' when it is on this node and matches the stack profile."""
-    return images.explain(images.status(offline_job.OFFLINE_STACK, "offline"), "offline")
+    return images.explain(_image_rows(stt, offline_job.OFFLINE_STACK, "offline"), "offline")
 
 
 def _sidebar_bench_offline(h: driver.LabHandle, stt: dict) -> None:
@@ -30,7 +31,7 @@ def _sidebar_bench_offline(h: driver.LabHandle, stt: dict) -> None:
                 format_func=lambda k: f"{offline_job.PRESETS[k]['title']} · {offline_job.PRESETS[k]['note']}",
                 help="Quick check: small zones and few runs, to see the pipeline work. Full run: the three zone "
                      "sizes with enough runs for tight confidence intervals; it takes much longer.")
-    problem = offline_image_problem()
+    problem = offline_image_problem(stt)
     busy = bool(suite_mod.running_suite() or image_job.is_running() or driver.active_prepare_tags())
     if busy:
         st.sidebar.warning("A simulated benchmark, image build or pull, or signing job is running. Wait for it to finish.")
@@ -56,7 +57,7 @@ def _offline_plan(preset: str) -> None:
     except (OSError, ValueError):
         st.warning(f"Cannot read {path.name}.")
         return
-    with st.container(border=True):
+    with box("offline_plan"):
         st.markdown(f"**Planned run · {offline_job.PRESETS[preset]['title']}**")
         a = st.columns(4)
         a[0].metric(gl.label("zone_size") + "s", len(conf.get("datasets", [])), help=gl.tip("zone_size"))
@@ -79,6 +80,7 @@ def _offline_progress() -> None:
     elapsed = time.time() - float(s.get("started") or time.time())
     fraction, text = offline_job.display_progress(s)
     st.progress(fraction, text=text)
+    live_map.beacon(live_map.OFFLINE, _operations_state(True))  # the code path above lights up the current step
     st.caption(f"Elapsed {driver.format_duration(elapsed).lstrip('~')}. You can leave this page; the benchmark "
                "keeps running and Results fills in when it finishes.")
     log = st.expander("Progress log", expanded=False, key="offline_progress_log", on_change="rerun")
@@ -87,7 +89,7 @@ def _offline_progress() -> None:
 
 
 def _offline_running(s: dict) -> None:
-    with st.container(border=True):
+    with box("offline_running"):
         st.markdown(f"**Offline benchmark running** · {offline_job.PRESETS[s.get('preset', 'quick')]['title']}")
         _offline_progress()
         if st.button("Cancel benchmark", key="btn_cancel_offline"):
@@ -108,9 +110,27 @@ def _finish_offline_job() -> None:
         offline_job.mark_handled()
 
 
+def _operations_state(running: bool) -> dict:
+    s = offline_job.status()
+    snap = offline_job.read_harness_progress(float(s.get("started") or 0)) if s else None
+    return live_map.offline(s, snap, running=running)
+
+
+def _operations_html(running: bool) -> str:
+    """The offline code path, drawn once with the run's state; a running job updates it through its beacon."""
+    page = (ROOT / "dashboard" / "live_lab" / "assets" / "offline_operations.html").read_text(encoding="utf-8")
+    data = {**_operations_state(running), "beacon": f"co-live-{live_map.OFFLINE}"}
+    return page.replace('<script id="op-state" type="application/json">{}</script>',
+                        f'<script id="op-state" type="application/json">{live_map.to_json(data)}</script>')
+
+
 def benchmark_offline_run() -> None:
     _finish_offline_job()
-    if offline_job.is_running():
+    running = offline_job.is_running()
+    # Open while a run is under way, so its steps can be watched lighting up.
+    with st.expander("How offline code maps to DNS operations", expanded=running):
+        _embed_html(_operations_html(running), height="content")
+    if running:
         _offline_running(offline_job.status())
         return
     s = offline_job.status()
@@ -202,4 +222,5 @@ def benchmark_offline_results() -> None:
         st.caption(f"Each ratio is against {compare_hub.short(base)}; lower is better. "
                    f"{compare_hub.stats_label(run)} Details: {facts['Zone sizes']}.")
         st.button("Open in Compare →", on_click=_open_offline_in_compare, args=(rid,), key="bench_offline_to_cmp")
+    load_strip(compare_hub.offline_load(path), "bench", facts["CPU"])
     _offline_downloads(path, rid, ds, table)

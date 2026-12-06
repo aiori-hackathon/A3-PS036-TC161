@@ -8,13 +8,13 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from live_lab import decode, driver, minimal
+from live_lab import decode, driver, lab_guide, minimal, prepare_job
 from live_lab import glossary as gl
 from live_lab import suite as suite_mod
 from live_lab.ui.activity import _activity_expander
 from live_lab.ui.common import (
     _PCAP_KEYS, _gate, _hint, _log_chunks, _page_header, _sidebar_brand, _step_label, _store, activity,
-    cfg, readiness, sb,
+    cfg, readiness, sb, set_cfg,
 )
 
 SCENARIO_BLURB = {
@@ -33,11 +33,10 @@ def sidebar_live(h: driver.LabHandle, stt: dict) -> None:
     st.sidebar.markdown("### Live")
 
     st.sidebar.markdown(_step_label(1, "Algorithm", "done" if r["running"] and r["active"] else "none"))
-    _hint("Which signed mode the live servers use right now.")
+    _hint("The servers answer with one algorithm at a time. Choose which one to query.")
     scenarios: list[str] = []
     try:
-        if h.prepared():
-            scenarios = h.scenarios()
+        scenarios = lab_guide.can_query(h)  # an algorithm that is ticked but not signed has nothing to answer with
     except Exception:  # noqa: BLE001
         scenarios = []
     active = r["active"]
@@ -75,12 +74,25 @@ def sidebar_live(h: driver.LabHandle, stt: dict) -> None:
             st.rerun()
         return
     if scenarios:
+        ss = st.session_state
         default = active if active in scenarios else scenarios[0]
+        if ss.get("live_active_seen") != active:  # changed by signing, Start or a switch: show what the lab really uses
+            ss.live_active_seen = active
+            _store()["live_scenario"] = default
+            ss.pop("w_live_scenario", None)
+        if failed := ss.pop("live_switch_error", None):
+            st.sidebar.error(failed)
         scenario = sb(st.sidebar.selectbox, "live_scenario", default, "Active algorithm", options=scenarios,
-                        help="Which signed zone set the live servers use right now. " + gl.tip("algorithm"))
+                        help="Only signed algorithms are listed. Choosing another one restarts the servers with its "
+                             "zones and empties the cache. " + gl.tip("algorithm"))
         st.session_state.selected_scenario = scenario
         _hint(SCENARIO_BLURB.get(scenario, ""))
-        if r["running"] and scenario and scenario != active and not suite_mod.running_suite():
+        unsigned = [s for s in h.scenarios() if s not in scenarios]
+        if unsigned:
+            _hint(f"Ticked but not signed, so not in this list: {', '.join(unsigned)}. Press Sign zones in Prepare to add "
+                  f"{'it' if len(unsigned) == 1 else 'them'}.")
+        stale = prepare_job.needs_reload(h)  # signed again while running: the servers still hold the old zones
+        if r["running"] and scenario and (scenario != active or stale) and not suite_mod.running_suite():
             udp = int(cfg("udp", 1232))
             activity("step", f"Activate {scenario}", "", phase="activate", source="compose", h=h)
             st.toast(f"Switching the lab to {scenario}: loading its zones and restarting the root, TLD and leaf "
@@ -95,13 +107,17 @@ def sidebar_live(h: driver.LabHandle, stt: dict) -> None:
                     activity("ok", f"{scenario} live", "", phase="activate", source="compose", h=h)
                     st.toast(f"{scenario} is live. Run a query to see its answer.", icon="✅")
                 except Exception as e:  # noqa: BLE001
-                    st.sidebar.error(str(e)[:600])
+                    ss.live_active_seen = None  # back to what the lab really uses, instead of trying again and again
+                    ss.live_switch_error = f"The lab could not switch to {scenario}. Press Start in Prepare. {str(e)[:500]}"
+                    prepare_job.reloaded(h)
                     activity("err", "Activate failed", str(e)[:2000], phase="activate", source="compose", h=h)
             st.rerun()
         elif not r["running"] and scenario != active:
-            _hint("Start the lab in step 2 to apply this choice.")
+            _hint("Start the lab in Prepare. It switches to this algorithm when you come back here.")
+    elif h.prepared():
+        _hint("None of the ticked algorithms is signed. Tick a signed one in Prepare, or press Sign zones there.")
     else:
-        _hint("Sign the zones in step 2 first.")
+        _hint("Sign the zones in Prepare first.")
 
     done_q = bool(st.session_state.get("query_log") or st.session_state.get("last_query"))
     st.sidebar.markdown(_step_label(2, "Query", "done" if done_q else "none"))
@@ -541,10 +557,8 @@ def _pcap_folder_banner(h: driver.LabHandle, options: list[str]) -> None:
             c1.markdown(label)
             can_switch = bool(r.get("stack") and r.get("zone_size"))
             if can_switch and c2.button("Open", key=f"open_lab_{r['tag']}"):
-                _store()["stack"] = r["stack"]
-                _store()["zone_size"] = r["zone_size"]
-                st.session_state.w_stack = r["stack"]
-                st.session_state.w_zone_size = r["zone_size"]
+                set_cfg("stack", r["stack"])
+                set_cfg("zone_size", r["zone_size"])
                 st.session_state.pop("lab_handle", None)
                 for k in _PCAP_KEYS:
                     st.session_state.pop(k, None)

@@ -16,7 +16,6 @@ import contextlib
 import csv
 import json
 import os
-import shutil
 import platform
 import shutil
 import subprocess
@@ -29,11 +28,16 @@ from pathlib import Path
 if __package__ in (None, ""):          # `python dashboard/live_lab/suite.py ...` from any folder
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from live_lab import minimal as _minimal
-from live_lab import driver, jobs
+_SRC = Path(__file__).resolve().parents[2] / "src"   # the suite runs as its own process: nothing else adds this
+if str(_SRC) not in sys.path:
+    sys.path.append(str(_SRC))
+
+from cipherops import rsrcmon  # noqa: E402
+from live_lab import minimal as _minimal  # noqa: E402
+from live_lab import driver, jobs  # noqa: E402
 
 SUITES = driver.SUITES_DIR
-BENCH_SIZES = (50, 500, 5000)         # data names in the dataset, as in the main Cipherops benchmark
+BENCH_SIZES = (50, 500, 5000)         # data names in the dataset, as in the main CipherOps benchmark
 SMOKE_SIZE = 20                       # quick check that the pipeline works
 DEFAULT_SIGN_TRIALS = 5
 DEFAULT_SAMPLE_NAMES = 100
@@ -312,13 +316,12 @@ def run_suite(p: dict) -> None:
             driver.up(h)
             r.tick()
 
-            # Kernel cgroup/proc samples inside each eco-* container (rsrcsamp C binary).
+            # Host and per-container CPU and memory while the lookups run (kernel counters).
             lab_rsrc = None
             try:
-                from cipherops import rsrcmon
                 lab_rsrc = rsrcmon.DockerLabSampler(r.dir / f"rsrc_lab_{n}.jsonl", interval_s=2.0)
                 lab_rsrc.start(label=f"measure-n{n}")
-                r.log(f"resource sampler: docker exec rsrcsamp on eco-* -> rsrc_lab_{n}.jsonl")
+                r.log(f"resource sampler: host and eco-* containers -> rsrc_lab_{n}.jsonl")
             except Exception as e:  # noqa: BLE001
                 r.log(f"resource sampler unavailable: {e}")
 

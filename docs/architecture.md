@@ -345,9 +345,8 @@ satisfies it. `build_html()` embeds images so the HTML is one file.
 
 ### 4.14 `dashboard/`
 
-One Streamlit app (`streamlit run dashboard/live_lab/app.py`; `dashboard/app.py` launches it). Home shows two tracks, **Offline benchmark**
-(Run → Results) and **Simulated lab** (Prepare → Query → Benchmark), then Compare, Learn, Reset and the Node images
-page (Manage images). It drives the multi-zone lab in `ecosystem/` and starts the
+One Streamlit app (`streamlit run dashboard/live_lab/app.py`; `dashboard/app.py` launches it). Home shows Learn, the two tracks **Simulated lab** (Prepare → Query → Benchmark) and **Offline benchmark** (Run → Results), Compare and
+Adoption; Reset and the Node images page (Manage images) are in its sidebar. It drives the multi-zone lab in `ecosystem/` and starts the
 offline harness as a background job.
 
 | Module | Role |
@@ -387,6 +386,8 @@ helpers (`NSD`, `_udp`, `_tcp`, `signed_zone_text`, `load_run_zone`) that
 | `test_results.py`, `test_control.py` | Paired per-trial ratios, the A/A control and its noise band, the timer-calibration summary. |
 | `test_offline_job.py` | The offline-harness job: command, progress parsing, run pick-up, and that it blocks other CPU-heavy work. No Docker. |
 | `test_learn.py` | The Learn pages need no network, and their size figures and draft versions agree with the formulas and the code. |
+| `test_bot.py` | The helper robot: right facts for common questions, fixed wording for trick ones, casual questions matched by the model, nothing added by the model, and its panel. |
+| `test_doctor.py` | The helper robot when something fails: known messages and lab states give the right problem, guesses are marked, unknown messages are admitted. |
 | `test_compare_hub.py` | The shared algorithm frame for offline runs and live-lab suites, ratios to a baseline, run-against-run ratios and the comparability notes. |
 | `test_compare.py`, `test_live.py`, `test_prepare_job.py`, `test_prepare_story.py` | Dashboard helpers, packet decoding, the signing job and its replay (no Docker). |
 

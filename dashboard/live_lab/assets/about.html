@@ -1,120 +1,99 @@
 <style>
-#co-about-root { position: fixed; inset: 0; z-index: 100000; display: none; --ink:#12161f; --mute:#5b6473; --line:rgba(18,22,31,.10);
-  --card:#ffffff; --soft:#f4f6fa; --accent:#2f7de1; --hot:#e0414a; }
+/* Always dark, like the dashboard, whatever the computer's own setting. Sized to fit one screen without scrolling. */
+#co-about-root { position: fixed; inset: 0; z-index: 1000000; display: none; color-scheme: dark; --ink:#c6c6c6; --mute:#a0a0a0;
+  --line:rgba(255,255,255,.10); --card:#1f1f1f; --soft:#171717; --link:#a3b1c9; }
 #co-about-root.open { display: block; }
 #co-about-root * { box-sizing: border-box; }
-#co-about-root .ab-backdrop { position:absolute; inset:0; background:rgba(8,12,22,.62); backdrop-filter: blur(3px); animation: ab-fade .18s ease-out; }
-#co-about-root .ab-modal { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:min(940px, calc(100vw - 2.4rem));
-  max-height:min(88vh, 860px); background:var(--soft); color:var(--ink); border-radius:20px; overflow:hidden; display:flex; flex-direction:column;
-  box-shadow:0 30px 80px rgba(0,0,0,.45); font:15px/1.55 "Source Sans Pro","Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;
+#co-about-root .ab-backdrop { position:absolute; inset:0; background:rgba(0,0,0,.62); backdrop-filter: blur(3px); animation: ab-fade .18s ease-out; }
+#co-about-root .ab-modal { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:min(980px, calc(100vw - 2.4rem));
+  max-height:94vh; background:var(--soft); color:var(--ink); border:1px solid var(--line); border-radius:20px; overflow:hidden; display:flex;
+  flex-direction:column; box-shadow:0 30px 80px rgba(0,0,0,.45); font:15px/1.5 "Source Sans Pro","Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;
   animation: ab-rise .22s cubic-bezier(.2,.8,.2,1); }
 #co-about-root .ab-scroll { overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
-#co-about-root .ab-close { position:absolute; top:14px; right:22px; z-index:2; width:36px; height:36px; border-radius:50%; border:1px solid rgba(255,255,255,.35);
-  background:rgba(10,26,44,.88); color:#fff; font-size:20px; line-height:1; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.28); }
+#co-about-root .ab-close { position:absolute; top:14px; right:18px; z-index:2; width:36px; height:36px; border-radius:50%; border:1px solid rgba(255,255,255,.35);
+  background:#2a2a2a; color:#fff; font-size:20px; line-height:1; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.28); }
 #co-about-root .ab-close:hover { background:#e0414a; border-color:#e0414a; }
 
-#co-about-root .ab-hero { position:relative; padding:46px 48px 40px; color:#fff;
-  background: radial-gradient(900px 340px at 85% -10%, rgba(47,125,225,.55), transparent 60%), linear-gradient(135deg,#0a1a2c 0%,#10345a 100%); }
-#co-about-root .ab-eyebrow { font-size:12px; letter-spacing:.14em; text-transform:uppercase; font-weight:700; color:#8fc2ff; margin:0 0 14px; }
-#co-about-root .ab-hero h1 { margin:0 0 14px; font-size:clamp(26px,4.2vw,38px); line-height:1.12; font-weight:700; letter-spacing:-.015em; max-width:680px; }
-#co-about-root .ab-hero p { margin:0; max-width:660px; color:rgba(255,255,255,.80); font-size:16.5px; }
+#co-about-root .ab-hero { display:flex; align-items:center; gap:24px; padding:28px 76px 26px 36px; color:#fff;
+  background:#1c1c1c; border-bottom:1px solid var(--line); }
+#co-about-root .ab-logo { flex:none; width:88px; height:auto; }
+#co-about-root .ab-logo[src=""] { display:none; }
+#co-about-root .ab-hero h1 { margin:0 0 6px; padding:0; font-size:clamp(24px,3.4vw,34px); line-height:1.15; font-weight:700; letter-spacing:-.015em; color:#d0d0d0; }
+#co-about-root .ab-hero p { margin:0; color:var(--mute); font-size:16px; }
 
-#co-about-root .ab-body { padding:34px 48px 12px; }
-
-#co-about-root .ab-h { margin:34px 0 14px; font-size:12px; letter-spacing:.14em; text-transform:uppercase; font-weight:700; color:var(--mute); }
-#co-about-root .ab-h:first-child { margin-top:0; }
-#co-about-root .ab-two { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-#co-about-root .ab-card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 22px; }
-#co-about-root .ab-card h3 { margin:0 0 6px; font-size:16.5px; font-weight:700; }
+#co-about-root .ab-body { padding:24px 36px 22px; }
+#co-about-root .ab-three { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+#co-about-root .ab-card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; }
+#co-about-root .ab-card h3 { margin:0 0 5px; padding:0; font-size:16.5px; font-weight:700; color:var(--ink); }
 #co-about-root .ab-card p { margin:0; color:var(--mute); }
 
+#co-about-root .ab-h { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; margin:24px 0 12px; padding:0; font-size:17px; font-weight:700; color:var(--ink); }
+#co-about-root .ab-h span { font-size:14px; font-weight:400; color:var(--mute); }
+#co-about-root .ab-person { display:flex; align-items:center; gap:13px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px;
+  color:var(--ink); text-decoration:none; transition:border-color .2s; }
+#co-about-root .ab-person:hover, #co-about-root .ab-person:focus-visible { border-color:var(--link); }
+#co-about-root .ab-avatar { flex:none; width:48px; height:48px; border-radius:50%; display:grid; place-items:center; color:#fff; font-size:17px; font-weight:700;
+  background:#46546f; }
+#co-about-root .ab-person.mentor .ab-avatar { background:#6f4650; }
+#co-about-root .ab-who { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.35; }
+#co-about-root .ab-who b { font-size:16px; font-weight:700; }
+#co-about-root .ab-who span { color:var(--mute); font-size:13.5px; }
+#co-about-root .ab-person i { flex:none; font-style:normal; display:grid; place-items:center; width:22px; height:22px; border-radius:5px; background:#35506e; color:#d0d0d0;
+  font-size:12.5px; font-weight:800; }
 
-
-
-#co-about-root .ab-team { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
-#co-about-root .ab-person { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:24px 20px 20px; text-align:center; display:flex; flex-direction:column; align-items:center; }
-#co-about-root .ab-avatar { width:76px; height:76px; border-radius:50%; display:grid; place-items:center; color:#fff; font-size:25px; font-weight:700; letter-spacing:.02em; margin-bottom:14px;
-  background:linear-gradient(135deg,#2f7de1,#173f7a); box-shadow:0 6px 18px rgba(23,63,122,.35); }
-#co-about-root .ab-person.mentor .ab-avatar { background:linear-gradient(135deg,#e0414a,#8e1f4c); box-shadow:0 6px 18px rgba(142,31,76,.35); }
-#co-about-root .ab-person h4 { margin:0; font-size:17.5px; font-weight:700; }
-#co-about-root .ab-badge { margin:8px 0 10px; padding:3px 11px; border-radius:999px; font-size:11.5px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; background:#e7f0fd; color:#1c4f94; }
-#co-about-root .ab-person.mentor .ab-badge { background:#fde8ea; color:#9b1f2b; }
-#co-about-root .ab-what { margin:0 0 4px; font-weight:600; }
-#co-about-root .ab-where { margin:0; color:var(--mute); font-size:13.5px; line-height:1.4; }
-#co-about-root .ab-in { margin-top:16px; display:inline-flex; align-items:center; gap:8px; padding:7px 14px; border-radius:9px; border:1px solid var(--line);
-  color:var(--ink); text-decoration:none; font-size:13.5px; font-weight:600; background:var(--soft); }
-#co-about-root .ab-in:hover { border-color:#0a66c2; color:#0a66c2; }
-#co-about-root .ab-in i { font-style:normal; display:grid; place-items:center; width:19px; height:19px; border-radius:4px; background:#0a66c2; color:#fff; font-size:11.5px; font-weight:800; }
-
-#co-about-root .ab-foot { margin:30px -48px 0; padding:20px 48px 26px; background:var(--card); border-top:1px solid var(--line); color:var(--mute); font-size:13.5px; }
-#co-about-root .ab-foot p { margin:0 0 6px; }
-#co-about-root .ab-foot a { color:var(--accent); text-decoration:none; font-weight:600; }
+#co-about-root .ab-foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 20px; padding:13px 36px; background:var(--card);
+  border-top:1px solid var(--line); color:var(--mute); font-size:13.5px; }
+#co-about-root .ab-foot code { background:none; padding:0; color:inherit; }
+#co-about-root .ab-foot a { color:var(--link); text-decoration:none; font-weight:600; }
 #co-about-root .ab-foot a:hover { text-decoration:underline; }
 
 @keyframes ab-fade { from { opacity:0 } to { opacity:1 } }
 @keyframes ab-rise { from { opacity:0; transform:translate(-50%,-47%) } to { opacity:1; transform:translate(-50%,-50%) } }
 @media (prefers-reduced-motion: reduce) { #co-about-root .ab-backdrop, #co-about-root .ab-modal { animation:none; } }
-@media (max-width: 760px) {
-  #co-about-root .ab-hero { padding:38px 24px 30px; } #co-about-root .ab-body { padding:26px 22px 8px; } #co-about-root .ab-foot { margin:26px -22px 0; padding:18px 22px 24px; }
-  #co-about-root .ab-two, #co-about-root .ab-team { grid-template-columns:1fr; }
+@media (max-height: 640px) {
+  #co-about-root .ab-hero { padding-top:18px; padding-bottom:16px; } #co-about-root .ab-logo { width:68px; }
+  #co-about-root .ab-body { padding-top:16px; padding-bottom:16px; } #co-about-root .ab-h { margin:16px 0 9px; }
 }
-@media (prefers-color-scheme: dark) {
-  #co-about-root { --ink:#e9edf5; --mute:#a0a9ba; --line:rgba(255,255,255,.10); --card:#1b2030; --soft:#141824; }
-  #co-about-root .ab-badge { background:rgba(47,125,225,.18); color:#9cc8ff; border-color:rgba(47,125,225,.35); }
-  #co-about-root .ab-person.mentor .ab-badge { background:rgba(224,65,74,.18); color:#ff9aa1; }
-  #co-about-root .ab-in { background:#222839; }
-  #co-about-root .ab-foot a { color:#8fc2ff; }
+@media (max-width: 820px) {
+  #co-about-root .ab-hero { padding:24px 64px 20px 22px; gap:16px; } #co-about-root .ab-logo { width:60px; }
+  #co-about-root .ab-body { padding:20px 22px; } #co-about-root .ab-foot { padding:13px 22px; }
+  #co-about-root .ab-three { grid-template-columns:1fr; }
 }
 </style>
 
 <div class="ab-backdrop" data-close="1"></div>
-<div class="ab-modal" role="dialog" aria-modal="true" aria-label="About Cipherops">
+<div class="ab-modal" role="dialog" aria-modal="true" aria-label="About CipherOps">
   <button type="button" class="ab-close" title="Close" aria-label="Close">&times;</button>
   <div class="ab-scroll">
     <header class="ab-hero">
-      <p class="ab-eyebrow">About CipherOps</p>
-      <h1>Post-quantum DNSSEC, measured.</h1>
-      <p>CipherOps measures what Merkle Tree Ladder (MTL) mode changes for DNSSEC, against classical algorithms and plain SLH-DSA, on real servers.</p>
+      <img class="ab-logo" src="__LOGO__" alt="">
+      <div>
+        <h1>Post-quantum DNSSEC, measured.</h1>
+        <p>CipherOps shows what Merkle Tree Ladder (MTL) mode saves when DNS moves to quantum-safe signatures.</p>
+      </div>
     </header>
 
     <div class="ab-body">
-      <div class="ab-two">
-        <div class="ab-card"><h3>Purpose</h3><p>Post-quantum signatures are large, and DNS answers have to stay small. MTL signs a zone once and gives each record a short proof. CipherOps lets you see what that saves: signing time, packet size and cache use.</p></div>
-        <div class="ab-card"><h3>Vision</h3><p>A practical, data-driven path to quantum-safe DNSSEC, grounded in how real-time DNS operations actually work.</p></div>
+      <div class="ab-three">
+        <div class="ab-card"><h3>The problem</h3><p>Quantum computers could forge today's DNS signatures. Most quantum-safe ones are too big for a single DNS packet.</p></div>
+        <div class="ab-card"><h3>Our approach</h3><p>MTL covers many records with one signature and gives each a short proof. We run it on real DNS servers and measure it.</p></div>
+        <div class="ab-card"><h3>What you can do here</h3><p>Learn why it matters, watch signed answers travel, measure every algorithm, and compare the results.</p></div>
       </div>
 
-      <h2 class="ab-h">The team</h2>
-      <div class="ab-team">
-        <article class="ab-person mentor">
-          <div class="ab-avatar">IR</div>
-          <h4>Indu Radhakrishnan</h4>
-          <span class="ab-badge">Faculty mentor</span>
-          <p class="ab-what">Mentor and guide</p>
-          <p class="ab-where">Cyber and Data Security<br>PES University, Bengaluru</p>
-          <a class="ab-in" href="https://www.linkedin.com/in/indu-radhakrishnan-1b051b18/" target="_blank" rel="noopener"><i>in</i>LinkedIn</a>
-        </article>
-        <article class="ab-person">
-          <div class="ab-avatar">AJ</div>
-          <h4>Akash Joshi</h4>
-          <span class="ab-badge">Student developer</span>
-          <p class="ab-what">Developer and researcher</p>
-          <p class="ab-where">Cyber and Data Security<br>PES University, Bengaluru</p>
-          <a class="ab-in" href="https://www.linkedin.com/in/akash-joshi-ab152b205/" target="_blank" rel="noopener"><i>in</i>LinkedIn</a>
-        </article>
-        <article class="ab-person">
-          <div class="ab-avatar">AN</div>
-          <h4>Anitha Natarajan</h4>
-          <span class="ab-badge">Student developer</span>
-          <p class="ab-what">Developer and architect</p>
-          <p class="ab-where">Cyber and Data Security<br>PES University, Bengaluru</p>
-          <a class="ab-in" href="https://www.linkedin.com/in/anitha-priya-natarajan-b0317315/" target="_blank" rel="noopener"><i>in</i>LinkedIn</a>
-        </article>
+      <h2 class="ab-h">The team <span>Cyber and Data Security, PES University, Bengaluru</span></h2>
+      <div class="ab-three">
+        <a class="ab-person mentor" href="https://www.linkedin.com/in/indu-radhakrishnan-1b051b18/" target="_blank" rel="noopener" title="LinkedIn">
+          <div class="ab-avatar">IR</div><div class="ab-who"><b>Indu Radhakrishnan</b><span>Faculty mentor</span></div><i>in</i></a>
+        <a class="ab-person" href="https://www.linkedin.com/in/akash-joshi-ab152b205/" target="_blank" rel="noopener" title="LinkedIn">
+          <div class="ab-avatar">AJ</div><div class="ab-who"><b>Akash Joshi</b><span>Student developer and researcher</span></div><i>in</i></a>
+        <a class="ab-person" href="https://www.linkedin.com/in/anitha-priya-natarajan-b0317315/" target="_blank" rel="noopener" title="LinkedIn">
+          <div class="ab-avatar">AN</div><div class="ab-who"><b>Anitha Natarajan</b><span>Student developer and architect</span></div><i>in</i></a>
       </div>
-
-      <footer class="ab-foot">
-        <p>Version <code>__REV__</code> · AIORI Hackathon 3 · PS-036 · Team A3-PS036-TC161</p>
-        <p><a href="https://github.com/aiori-hackathon/A3-PS036-TC161" target="_blank" rel="noopener">GitHub</a></p>
-      </footer>
     </div>
+
+    <footer class="ab-foot">
+      <span>AIORI Hackathon 3 · PS-036 · Team A3-PS036-TC161</span>
+      <span>Version <code>__REV__</code> · <a href="https://github.com/aiori-hackathon/A3-PS036-TC161" target="_blank" rel="noopener">GitHub</a></span>
+    </footer>
   </div>
 </div>

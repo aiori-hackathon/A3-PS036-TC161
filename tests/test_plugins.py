@@ -50,6 +50,13 @@ def test_write_and_read_custom_stack(stacks_dir):
     assert pins["ADOPT_DRAFT"] == "draft-example"
 
 
+def test_resolver_setting_is_written_only_when_asked_for(stacks_dir):
+    plugins.write_stack_env("new-code", pins={}, sigtag=True)
+    plugins.write_stack_env("old-code", pins={})
+    assert plugins.read_pins("new-code")["RESOLVER_SIGTAG"] == "yes"
+    assert "RESOLVER_SIGTAG" not in plugins.read_pins("old-code")
+
+
 def test_cannot_overwrite_shipped_name(stacks_dir):
     with pytest.raises(ValueError, match="shipped"):
         plugins.write_stack_env("draft06", pins={})
@@ -96,3 +103,14 @@ def test_overwrite_and_delete(stacks_dir):
 def test_aiori_note_mentions_suite():
     assert "suite.json" in plugins.AIORI_NOTE
     assert "AIORI" in plugins.AIORI_NOTE or "IMN" in plugins.AIORI_NOTE
+
+
+def test_chosen_version_survives_a_refresh_before_it_has_captures(tmp_path, monkeypatch):
+    from live_lab import artifacts
+
+    prefs = tmp_path / "prefs.json"
+    monkeypatch.setattr(artifacts, "UI_PREFS_PATH", prefs)
+    monkeypatch.setattr(artifacts, "live_capture_inventory", lambda: [{"tag": "eco-ui-small-latest", "stack": "latest", "zone_size": "small"}])
+    assert artifacts.infer_ui_from_disk()["stack"] == "latest"          # nothing chosen yet: follow the newest captures
+    prefs.write_text('{"stack": "ietf127", "zone_size": "small"}', encoding="utf-8")
+    assert artifacts.infer_ui_from_disk()["stack"] == "ietf127"

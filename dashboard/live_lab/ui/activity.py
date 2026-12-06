@@ -5,7 +5,7 @@ from __future__ import annotations
 import streamlit as st
 
 from live_lab import driver
-from live_lab.ui.common import LEVEL_ICON
+from live_lab.ui.common import LEVEL_ICON, box
 
 
 def _activity_expander(h: driver.LabHandle) -> None:
@@ -50,9 +50,9 @@ def activity_tab(h: driver.LabHandle) -> None:
         "Download", data=blob, file_name=f"activity-{h.tag}.txt", mime="text/plain", key="act_dl",
     )
 
-    for e in visible[:60]:
+    for i, e in enumerate(visible[:60]):
         icon = LEVEL_ICON.get(e["level"], "•")
-        with st.container(border=True):
+        with box(f"activity_{i}"):
             st.markdown(f"{icon} **{e['t']}** · {e['title']}")
             detail = e.get("detail") or ""
             if not detail:

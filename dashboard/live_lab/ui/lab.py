@@ -11,13 +11,14 @@ from pathlib import Path
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+import yaml
 
-from live_lab import compare, driver, image_job, prepare_job, prepare_story
+from live_lab import compare, driver, image_job, lab_guide, live_map, prepare_job, prepare_story, topology_view
 from live_lab import glossary as gl
 from live_lab import suite as suite_mod
 from live_lab.ui.common import (
-    ECO_DIR, _apply_ui_config, _embed_html, _go, _hint, _log_chunks, _scenario_list,
-    _shape, _sidebar_brand, _step_label, _warn_unvalidated, activity, cfg, prepare_metrics_visible,
+    ECO_DIR, _apply_ui_config, _embed_html, _go, _hint, _log_chunks,
+    _shape, _sidebar_brand, _step_label, _warn_unvalidated, activity, box, cfg, lab_state, prepare_metrics_visible,
     readiness, sb,
 )
 
@@ -28,7 +29,7 @@ IMAGE_LABELS = {
 }
 
 
-def _finish_prepare_job(h: driver.LabHandle) -> None:
+def _finish_prepare_job(h: driver.LabHandle, slot) -> None:
     """Take over a Prepare job that has just ended: update this session and the Activity log, once.
 
     The worker has already saved the session summary to disk; this adds what only the page can do
@@ -43,7 +44,7 @@ def _finish_prepare_job(h: driver.LabHandle) -> None:
     scen_txt = ", ".join(stt.get("scenarios") or [])
     if state != "done":
         msg = str(stt.get("error") or "Signing did not finish.")[-2000:]
-        st.sidebar.error(msg[:600])
+        slot.error(msg[:600])
         activity("err", "Signing failed", msg, phase="prepare", source="prepare", h=h)
         return
     secs = float(stt.get("wall_s") or 0)
@@ -64,7 +65,7 @@ def _finish_prepare_job(h: driver.LabHandle) -> None:
              f"work: `{summary['work_dir']}`\nzones: `{summary['zones_dir']}`\n"
              f"active: `{summary['active_dir']}`\ncompose: `{summary['compose']}`",
              phase="prepare", source="prepare", h=h, tech=True)
-    st.sidebar.success(f"Done · {secs:.0f}s")
+    slot.success(f"Done · {secs:.0f}s")
 
 
 def sidebar_lab(h: driver.LabHandle, stt: dict) -> None:
@@ -130,15 +131,16 @@ def sidebar_lab(h: driver.LabHandle, stt: dict) -> None:
     if cfg("key_scheme", "csk") == "ksk-zsk" and stack == "draft06" and any(
             s in (sc or []) for s in ("mtl", "ml-dsa-mtl", "mixed-mtl")):
         st.sidebar.warning(
-            f"{driver.stack_label('draft06')} often SERVFAILs under KSK+ZSK (DS/ladder). "
-            f"Prefer Lab version **{driver.stack_label('latest')}** for this check.")
+            f"With separate KSK and ZSK keys, MTL lookups usually fail on **{driver.stack_label('draft06')}** "
+            f"(a known bug in that Verisign version). Choose **CSK (one key)**, or change the lab version to "
+            f"**{driver.stack_label('ietf127')}**, where this works.")
     sb(st.sidebar.number_input, "jobs", 2, "Sign jobs", min_value=1, max_value=8,
        help=gl.tip("parallel_jobs"))
     if not sc:
         st.sidebar.warning("Select at least one algorithm")
     _warn_unvalidated(stack, sc)
 
-    _finish_prepare_job(h)
+    _finish_prepare_job(h, st.sidebar.empty())  # a fixed place: the message goes away on the next run, the buttons below stay
     signing = prepare_job.is_running(h)
     no_images = not r["images"]
     if no_images:
@@ -164,23 +166,34 @@ def sidebar_lab(h: driver.LabHandle, stt: dict) -> None:
     # —— Step 2: start / stop ——
     st.sidebar.markdown(_step_label(2, "Start", "done" if r["running"] else "none"))
     _hint("Start root, TLD, leaf, and resolver containers. Only one lab runs at a time, "
-          "so starting stops any other zone shape.")
+          "so starting stops any other one.")
     can_start = bool(r["prepared"])
     others = stt.get("other_running") or []
     if others and not r["running"]:
-        _hint(f"Containers are still up for {', '.join(others)}. That is a different zone size. "
-              "Sign this size, then Start switches those containers to it. Stop stops them now.")
+        _hint(f"Containers are still up for {', '.join(others)}. That is another zone size or lab version. "
+              "Sign the zones here, then Start replaces those containers. Stop stops them now.")
     elif not can_start:
         _hint("Start stays off until the zones of this size are signed (compose + manifests on disk).")
     b3a, b3b = st.sidebar.columns(2)
-    if b3a.button("Start", key="btn_up", width="stretch", disabled=not can_start or bool(bench_busy or signing or building or no_images)):
+    start = b3a.button("Start", key="btn_up", width="stretch",
+                       disabled=not can_start or bool(bench_busy or signing or building or no_images))
+    stop = b3b.button("Stop", key="btn_down", width="stretch", disabled=bool(bench_busy))
+    working = st.sidebar.empty()
+    signal = st.sidebar.empty()  # tells the lab map that Start or Stop is under way
+    st.sidebar.markdown("---")
+    if st.sidebar.button("Refresh", width="stretch", key="sb_refresh_setup"):
+        st.rerun()
+
+    # The work comes after everything is drawn: until it is done, the browser would show the old buttons below the new ones.
+    if start:
         if not h.prepared():
-            st.sidebar.error("Sign the zones first — there is nothing signed to start for this lab.")
+            working.error("Sign the zones first. There is nothing signed to start for this lab.")
             activity("err", "Start blocked", "Lab is not prepared", phase="compose", source="compose", h=h)
         else:
             activity("step", "Starting the lab", f"Image set {driver.stack_label(h.stack)}",
                      phase="compose", source="compose", h=h)
-            with st.spinner("Starting…"):
+            live_map.beacon(live_map.TOPOLOGY, live_map.lab(lab_state(h, stt), phase="starting"), where=signal)
+            with working, st.spinner("Starting the lab…"):
                 try:
                     log = driver.up(h)
                     st.session_state.last_log = log[-4000:]
@@ -191,22 +204,18 @@ def sidebar_lab(h: driver.LabHandle, stt: dict) -> None:
                 except Exception as e:  # noqa: BLE001
                     msg = str(e)
                     st.session_state.last_start_error = msg[-4000:]
-                    st.sidebar.error(msg[:800])
                     activity("err", "Start failed", msg[-3000:], phase="compose", source="compose", h=h)
             st.rerun()
-    if b3b.button("Stop", key="btn_down", width="stretch", disabled=bool(bench_busy)):
-        with st.spinner("Stopping…"):
+    if stop:
+        live_map.beacon(live_map.TOPOLOGY, live_map.lab(lab_state(h, stt), phase="stopping"), where=signal)
+        with working, st.spinner("Stopping the lab…"):
             try:
                 driver.down(h)
                 st.session_state.pop("last_start_error", None)
                 activity("ok", "Lab stopped", "", phase="compose", source="compose", h=h)
             except Exception as e:  # noqa: BLE001
-                st.sidebar.error(str(e)[:600])
                 activity("err", "Stop failed", str(e)[:2000], phase="compose", source="compose", h=h)
-        st.rerun()
-
-    st.sidebar.markdown("---")
-    if st.sidebar.button("Refresh", width="stretch", key="sb_refresh_setup"):
+                st.toast(f"Stop failed: {str(e)[:300]}", icon="⚠️")
         st.rerun()
 
 
@@ -214,7 +223,7 @@ def sidebar_lab(h: driver.LabHandle, stt: dict) -> None:
 
 def _render_prepare_summary(h: driver.LabHandle) -> None:
     summary = st.session_state.get("prepare_summary")
-    if not summary:
+    if not summary or summary.get("tag") != h.tag:      # nothing yet, or of the version or size shown before
         sess = driver.load_session(h)
         summary = sess.get("prepare_summary")
         if summary:
@@ -250,7 +259,7 @@ def _render_prepare_summary(h: driver.LabHandle) -> None:
 def planned_lab(h: driver.LabHandle) -> None:
     """The numbers behind the current Setup choice, and the exact config the lab will use."""
     shape, errors, warnings = _shape()
-    with st.container(border=True):
+    with box("lab_plan"):
         st.markdown("**Planned lab**")
         if errors or shape is None:
             for e in errors:
@@ -291,7 +300,7 @@ _STATE_TEXT = {"waiting": "waiting", "signing": "signing…", "done": "signed"}
 
 
 @st.fragment(run_every=1.0)
-def _prepare_live_body(h: driver.LabHandle) -> None:
+def _prepare_live_body(h: driver.LabHandle, s: lab_guide.State | None = None, error: str = "") -> None:
     """Polls the Prepare job once a second and redraws the monitor. Hands over when the job ends."""
     job = prepare_job.status(h)
     if job.get("state") not in prepare_job.ACTIVE_STATES:
@@ -300,6 +309,8 @@ def _prepare_live_body(h: driver.LabHandle) -> None:
     started = float(job.get("started") or time.time())
     live = prepare_job.live_state(prepare_job.events(h), expected=job.get("scenarios"))
     elapsed = time.time() - started
+    if s is not None:  # the lab map above blinks the tier being signed
+        live_map.beacon(live_map.TOPOLOGY, live_map.lab(s, signing=live, error=error))
 
     if not live["scenarios"]:
         st.progress(0.0, text=f"Starting the signing container… {_clock(elapsed)}")
@@ -355,9 +366,12 @@ def _prepare_live_body(h: driver.LabHandle) -> None:
         st.rerun()
 
 
-def prepare_live_panel(h: driver.LabHandle) -> None:
+def prepare_live_panel(h: driver.LabHandle, stt: dict) -> None:
     st.markdown("### Signing live")
-    _prepare_live_body(h)
+    s = lab_state(h, stt)
+    with st.expander("How this lab maps to real-world DNS", expanded=True):
+        lab_map(h, s, stt, signing=prepare_job.live_state(prepare_job.events(h), expected=prepare_job.status(h).get("scenarios")))
+    _prepare_live_body(h, s, _map_error(stt))
 
 
 def setup_replay(h: driver.LabHandle, *, key: str) -> None:
@@ -394,83 +408,85 @@ def setup_replay(h: driver.LabHandle, *, key: str) -> None:
 
 def setup_overview(h: driver.LabHandle, stt: dict) -> None:
     imgs = stt.get("images") or {}
-    containers = stt.get("containers") or {}
-    r = readiness(stt)
-
-    if st.session_state.get("replay_fresh") and h.prepared():
-        with st.container(border=True):
-            top, hide = st.columns([6, 1])
-            top.markdown("**Signing replay** · how the hierarchy was just signed")
-            hide.button("Hide", key="hide_replay", on_click=lambda: st.session_state.pop("replay_fresh", None))
-            setup_replay(h, key="fresh")
 
     err = st.session_state.get("last_start_error")
     if err:
-        with st.container(border=True):
-            st.error("**Start lab failed** (full Docker message below). Fix the conflict, then Start again.")
+        with box("lab_start_error"):
+            st.error("**Start failed.** This is the full message from Docker.")
             st.code(err[-2500:], language="text")
             if st.button("Dismiss start error", key="dismiss_start_err"):
                 st.session_state.pop("last_start_error", None)
                 st.rerun()
 
-    sc = _scenario_list(h)
-    c = st.columns(4)
-    c[0].metric("Docker images", f"{sum(imgs.values())}/{len(imgs) or 3}")
-    c[1].metric("Zones signed", "yes" if r["prepared"] else "no")
-    c[2].metric("Containers up", str(sum(1 for v in containers.values() if v)))
-    scen_label = "Algorithm" if len(sc) <= 1 else "Algorithms"
-    c[3].metric(scen_label, ", ".join(sc) if sc else (r["active"] or "—"))
-    active_note = f" · active **{r['active']}**" if r["active"] and r["running"] else ""
-    st.caption(
-        f"Lab **{h.lab}** · zone size **{cfg('zone_size', 'small')}** · "
-        f"scenarios **{', '.join(sc) or '—'}**{active_note}"
-    )
+    s = lab_state(h, stt)
+    # Open once there is something to watch: signed zones or running servers.
+    with st.expander("How this lab maps to real-world DNS", expanded=bool(s.prepared or s.up)):
+        lab_map(h, s, stt)
 
-    if r["ready"]:
-        with st.container(border=True):
-            st.success("The lab is signed, running and ready.")
-            a, b, _ = st.columns([1, 1, 2])
+    c = st.columns(4)
+    c[0].metric("Images ready", f"{sum(imgs.values())} of {len(imgs) or 3}")
+    c[1].metric("Algorithms signed", len(s.signed), help="Signed for this zone size, among the ones ticked on the left.")
+    c[2].metric("Containers ready", f"{len(s.up)} of {len(s.containers)}")
+    c[3].metric("Answering now", s.active if s.up and s.active else "nothing yet",
+                help="The one algorithm the servers answer with at this moment.")
+
+    note = lab_guide.note(s)
+    with box("lab_now"):
+        say = st.warning if note.kind in ("outdated", "partly", "docker_off") else st.markdown
+        say(f"**{note.title}.** {note.before}".strip())
+        if s.containers:
+            with st.expander("Container details"):
+                _container_table(s)
+        if note.after:
+            st.markdown(note.after)
+        if note.kind == "running":
             def _to_query() -> None:
                 from live_lab.ui.track_simulated import set_live_lab_focus
                 set_live_lab_focus("query")
                 _go("simulated", "live")
 
-            a.button("Continue: query the lab →", on_click=_to_query, key="lab_to_live",
-                     type="primary", width="stretch")
-            b.button("Or run the suite benchmark →", on_click=_go, args=("simulated", "benchmark"),
-                     key="lab_to_bench", width="stretch")
-    else:
-        others = r.get("other_running") or []
-        if not r["images"]:
-            nxt = "Get the lab images (panel above)"
-        elif not r["prepared"] and others:
-            nxt = (f"Sign this zone size (Step 1). Containers for {', '.join(others)} are still up; "
-                   "Start replaces them with this size")
-        elif not r["prepared"]:
-            nxt = "Sign the zones (Step 1)"
-        elif others:
-            nxt = (f"Press Start (Step 2) to switch the running containers from {', '.join(others)} "
-                   "to this zone size")
-        else:
-            nxt = "Press Start to launch the containers (Step 2)"
-        st.info(f"**Next:** {nxt} — use the sidebar.")
+            left, right, _ = st.columns([4, 5, 3])
+            left.button("Continue: query the lab →", on_click=_to_query, key="lab_to_live", type="primary", width="stretch")
+            right.button("Or run the suite benchmark →", on_click=_go, args=("simulated", "benchmark"),
+                         key="lab_to_bench", width="stretch")
+
+    if st.session_state.get("replay_fresh") and h.prepared():
+        with box("lab_replay"):
+            top, hide = st.columns([6, 1])
+            top.markdown("**Signing replay** · how the hierarchy was just signed")
+            hide.button("Hide", key="hide_replay", on_click=lambda: st.session_state.pop("replay_fresh", None))
+            setup_replay(h, key="fresh")
 
     planned_lab(h)
 
-    left, right = st.columns(2)
-    with left:
-        st.markdown("**Images**")
-        for name, ok in imgs.items():
-            repo = name.split(":")[0]
-            tag = name.split(":")[1] if ":" in name else ""
-            st.write(("🟢" if ok else "🔴"), IMAGE_LABELS.get(repo, repo) + (f" · {tag}" if tag else ""))
-    with right:
-        st.markdown("**Running services**")
-        if containers:
-            for name, ok in sorted(containers.items()):
-                st.write(("🟢" if ok else "🔴"), name)
-        else:
-            st.caption("No services yet.")
+    st.markdown("**Images**")
+    for name, ok in imgs.items():
+        repo, _, tag = name.partition(":")
+        st.write(("🟢" if ok else "🔴"), IMAGE_LABELS.get(repo, repo) + (f" · {tag}" if tag else ""))
+
+
+def _map_error(stt: dict) -> str:
+    return str(stt.get("error") or stt.get("docker_problem") or "")
+
+
+def lab_map(h: driver.LabHandle, s: lab_guide.State, stt: dict, *, signing: dict | None = None) -> None:
+    """The live lab map. It is drawn once; signing, Start and Stop update it through its beacon."""
+    error = _map_error(stt)
+    try:
+        html = topology_view.render(h, s, error=error, live=live_map.lab(s, signing=signing, error=error),
+                                    beacon=f"co-live-{live_map.TOPOLOGY}")
+    except (OSError, yaml.YAMLError, KeyError, TypeError) as e:
+        st.warning(f"Cannot read the lab topology: {e}")
+    else:
+        _embed_html(html, height="content")
+
+
+def _container_table(s: lab_guide.State) -> None:
+    """Every container by name, with what it does and whether it is ready, also before Start has created them."""
+    waiting = "not running" if s.up else ("starts when you press Start" if s.prepared else "sign first, then Start")
+    st.markdown("\n".join(["| Container | What it does | State |", "|---|---|---|", *(
+        f"| **{c.name}** | {c.role[0].upper()}{c.role[1:]} | {'🟢 ready' if c.up else ('🔴 ' if s.up else '⚪ ') + waiting} |"
+        for c in s.containers)]))
 
 
 def setup_results(h: driver.LabHandle) -> None:
@@ -593,13 +609,10 @@ def lab_body(h: driver.LabHandle, stt: dict) -> None:
     if prepare_job.is_running(h):
         # Signing is in progress: show it live. The other tabs describe the previous Prepare, so they
         # wait until it ends (the page reruns by itself and opens the replay).
-        prepare_live_panel(h)
+        prepare_live_panel(h, stt)
         return
-    # Zones first when signed so the artifact browser is the default tab; Overview first before sign.
-    if h.prepared():
-        zones, overview, replay, results = st.tabs(["Zones", "Overview", "Signing replay", "Results"])
-    else:
-        overview, zones, replay, results = st.tabs(["Overview", "Zones", "Signing replay", "Results"])
+    # Overview stays first: it says what is signed, what Start launches and what to do next.
+    overview, zones, replay, results = st.tabs(["Overview", "Zones", "Signing replay", "Results"])
     with zones:
         zones_browser(h)
     with overview:

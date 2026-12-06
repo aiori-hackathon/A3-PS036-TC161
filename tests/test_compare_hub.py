@@ -71,7 +71,8 @@ def test_paired_ratios_point_the_right_way():
 
 def test_fmt_x_and_the_interval_wording():
     assert hub.fmt_x(12.0) == "12× lower" and hub.fmt_x(0.25) == "4.0× higher" and hub.fmt_x(1.02) == "same"
-    assert hub.fmt_x(float("nan")) == "—"
+    assert hub.fmt_x(float("nan")) == "—" and hub.fmt_x(9.99) == "10× lower"
+    assert hub.fmt_gain(66, "s") == "66× faster" and hub.fmt_gain(0.5, "B") == "2.0× more"
     assert hub._interval(11.0, 13.0) == "[11×, 13×]"
     assert hub._interval(0.4, 0.5) == "[2.0×, 2.5×]"
     assert "no difference" in hub._interval(0.9, 1.2)
@@ -102,13 +103,36 @@ def test_run_ratios_flag_what_stays_within_the_noise_band():
 
 def test_comparability_notes_name_what_differs():
     a = hub.offline_facts(_offline_run().config, _offline_run().environment)
-    same = hub.comparability_notes(a, dict(a))
-    assert len(same) == 1 and "reproducibility" in same[0]
+    assert hub.comparability_notes(a, dict(a)) == [] and "Same setup" in hub.difference_line(a, dict(a))
     other = hub.offline_facts(_offline_run(stack="draft06").config, {**_offline_run().environment, "stack": "draft06"})
     notes = " ".join(hub.comparability_notes(a, other))
-    assert "Different stacks" in notes and "latest" in notes and "draft06" in notes
-    diff = hub.facts_diff(a, other).set_index("Item")
-    assert not diff.loc["Stack profile", "Same"] and diff.loc["CPU", "Same"]
+    assert "Different stacks" in notes and "CPU" not in notes
+    line = hub.difference_line(a, other)
+    assert "Stack profile (latest vs draft06)" in line and "CPU" not in line
+    # A fact only one run recorded is not a difference, and neither is the list of zone sizes.
+    assert "Same setup" in hub.difference_line({"CPU": "—", "Zone sizes": "50"}, {"CPU": "X", "Zone sizes": "500"})
+
+
+def test_the_summary_sentence_says_which_way_each_figure_goes():
+    def say(**ratios):
+        return hub.summary_sentence("slh-dsa", "mtl", ratios)
+
+    assert say(sign_s=66.0, wire_bytes=12.0) == (
+        "Compared with SLH-DSA, **SLH-DSA + MTL** signs 66× faster and sends 12× less data.")
+    assert "signs 2.0× slower, sends as much data and has a 4.0× higher p95 latency" in say(
+        sign_s=0.5, wire_bytes=1.01, cold_p95_ms=0.25)
+    assert say(sign_s=float("nan")) == ""
+
+
+def test_focus_ratios_prefer_the_paired_ratio_and_the_table_shows_real_units():
+    run = _offline_run()
+    f = hub.offline_frame(run, "small")
+    paired = hub.offline_paired(run, "small", "slh-dsa")
+    r = hub.focus_ratios(f, "slh-dsa", "slh-dsa-mtl", paired)
+    assert r["sign_s"] == paired.set_index(["key", "col"]).loc[("slh-dsa-mtl", "sign_s"), "ratio"]
+    assert r["wire_bytes"] == pytest.approx(30, rel=0.05)
+    t = hub.value_table(f, "offline")
+    assert list(t.Algorithm) == list(f.label) and "Signing time" in t and not any("vs" in c for c in t.columns)
 
 
 def test_live_facts_read_the_suite_provenance():
@@ -205,3 +229,33 @@ def test_two_live_suites_on_different_stacks_are_flagged(tmp_path, monkeypatch):
     a = hub.live_suite_entry({"id": "a", "path": _synthetic_suite(tmp_path, monkeypatch, "draft06"), "title": "a"})
     b = hub.live_suite_entry({"id": "b", "path": _synthetic_suite(tmp_path, monkeypatch, "latest"), "title": "b"})
     assert "Different stacks" in " ".join(hub.comparability_notes(a["facts"], b["facts"]))
+
+
+def test_runs_on_different_networks_compare_what_the_network_changes():
+    def frame(cold, p95):
+        return hub.live_frame(pd.DataFrame({
+            "scenario": ["slh-dsa"], "sign_s": [100.0], "sign_trials": [3], "verify_s": [1.0], "signed_bytes": [4e6],
+            "upstream_bytes": [4e6], "truncated": [10], "cache_rrset": [2e6], "cold_ms": [cold], "cold_p95_ms": [p95],
+            "warm_ms": [1.0]}))
+
+    lan, wan = frame(0.5, 1.2), frame(8.0, 208.0)
+    r = hub.run_ratios(lan, wan, cols=hub.NETWORK_COLS).set_index("col")
+    assert r.loc["cold_ms", "ratio"] == 16.0 and r.loc["cold_p95_ms", "b"] == 208.0
+    assert not {"sign_s", "verify_s", "size_bytes"} & set(r.index)
+    assert {"sign_s", "cold_ms"} <= set(hub.run_ratios(lan, wan).col)        # same network: everything
+    assert "Network (lan vs wan)" in hub.difference_line({"Network": "lan"}, {"Network": "wan"})
+    assert hub.comparability_notes({"Network": "lan"}, {"Network": "wan"}) == []
+    assert "Different workloads" in hub.comparability_notes({"Queries per run": "100"}, {"Queries per run": "300"})[0]
+    assert hub.fmt_value(8.17, "ms") == "8.17 ms" and hub.fmt_value(208.4, "ms") == "208 ms"
+
+
+def test_partners_share_a_zone_size_and_allow_one_run_on_two_networks():
+    def entry(i, sizes, nets):
+        return {"id": i, "datasets": sizes, "networks": nets}
+
+    small, lan, wan, both = (entry("small", [20], ["lan"]), entry("lan", [10000], ["lan"]),
+                             entry("wan", [10000], ["wan"]), entry("both", [50], ["lan", "wan"]))
+    cat = [small, lan, wan, both]
+    assert hub.partners(cat, small) == []
+    assert [e["id"] for e in hub.partners(cat, lan)] == ["wan"]
+    assert [e["id"] for e in hub.partners(cat, both)] == ["both"]
