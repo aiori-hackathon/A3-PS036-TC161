@@ -1,4 +1,4 @@
-"""Prepare step of the simulated lab: sign the zones and start or stop the lab, to query it in the next step.
+"""Prepare step of the DNS testbed: sign the zones and start or stop the lab, to query it in the next step.
 
 The lab images are the track's prerequisite (shown above the steps). The simulated *benchmark* needs none of
 this: it signs, starts and stops its own lab for every dataset size."""

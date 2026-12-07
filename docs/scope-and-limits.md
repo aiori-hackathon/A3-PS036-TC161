@@ -10,14 +10,14 @@ are never drawn on one chart because they use different library versions:
 
 - **Offline harness** (`scripts/run_benchmark.sh`, or **Offline benchmark** in the dashboard): crypto cost, exact message
   sizes and cache arithmetic, on one pinned core with no network.
-- **Simulated lab** (**Simulated lab** in the dashboard): what a validating resolver does, from packet captures. The
+- **DNS testbed** (**DNS testbed** in the dashboard): what a validating resolver does, from packet captures. The
   containers share all host CPUs.
 
 ## Limits
 
-- **Profiles are not interchangeable.** Offline results are FIPS 205 SLH-DSA (`latest`); simulated results on `draft06`
+- **Profiles are not interchangeable.** Offline results are FIPS 205 SLH-DSA (`latest`); DNS testbed results on `draft06`
   are the pre-standard SPHINCS+ form with the same sizes. Each run records its profile.
-- **Simulated timings are indicative.** Containers are not pinned to cores and the CPU governor is recorded, not
+- **DNS testbed timings are indicative.** Containers are not pinned to cores and the CPU governor is recorded, not
   changed. Byte counts and relative comparisons are more reliable than absolute milliseconds.
 - **Fixtures.** The reference library's known-answer vectors cover ML-DSA, not SLH-DSA. SLH-DSA is checked by round
   trips, negative cases and agreement between independent implementations (liboqs and OpenSSL, plus Verisign's
@@ -36,11 +36,11 @@ are never drawn on one chart because they use different library versions:
 
 How runs are made repeatable and honest is in the [methodology](methodology.md) and the
 [design decisions](design-decisions.md). When you quote a number, quote the run id and stack profile, say whether it is
-offline or simulated, and do not present it as Verisign's or as a product comparison.
+offline or DNS testbed, and do not present it as Verisign's or as a product comparison.
 
 ## Responsible use
 
-- The offline harness runs with `network_mode: none`; the simulated lab runs on an internal Docker bridge network, so
+- The offline harness runs with `network_mode: none`; the DNS testbed runs on an internal Docker bridge network, so
   lab traffic does not leave your machine. Zones use reserved names (`bench.example.` offline, `.test` in the lab), not real domains.
 - Do not point the query or capture tools at servers you do not operate.
 - The software is built from third-party sources at pinned commits; see
@@ -55,7 +55,7 @@ report names its profile. Both use a Fedora 42 base and OpenSSL 3.6.0.
 | Profile | MTL / liboqs | Signature primitive | Default for | Resolver validates plain SLH-DSA |
 | --- | --- | --- | --- | --- |
 | `latest` | `7cef019` / 0.16.0 | FIPS 205 SLH-DSA, one library call for MTL and the plain baseline | **offline harness** | **no** (SERVFAIL) |
-| `draft06` | 1.2.0 `93b05ef` / 0.14.0 | SPHINCS+-SHA2-128s-simple, the pre-standard form (same sizes) | **simulated lab** | yes |
+| `draft06` | 1.2.0 `93b05ef` / 0.14.0 | SPHINCS+-SHA2-128s-simple, the pre-standard form (same sizes) | **DNS testbed** | yes |
 
 The harness uses `latest` so that MTL and the baseline are the same FIPS 205 primitive; on `draft06` its gate reports
 NO-GO. The lab uses `draft06` because only there does a resolver validate all three algorithms. On `latest` the

@@ -288,8 +288,8 @@ TOPICS: dict[str, Topic] = {
     "two_paths": Topic(
         ("offline and simulated", "offline vs simulated", "difference between offline and simulated", "two benchmark",
          "why two", "why two benchmark", "what is the offline benchmark", "offline benchmark", "what is the simulated lab",
-         "simulated lab", "offline and lab", "offline vs lab", "two track", "two mode"),
-        "The offline benchmark times only the cryptography, on one dedicated core with no network. The simulated lab runs "
+         "simulated lab", "dns testbed", "what is the dns testbed", "testbed", "offline and lab", "offline vs lab", "two track", "two mode"),
+        "The offline benchmark times only the cryptography, on one dedicated core with no network. The DNS testbed runs "
         "real DNS servers and a checking resolver in containers, and counts real packets. The first answers how much work "
         "the signatures are. The second answers what a resolver sees.",
         _SCOPE_MD, _MEASURE),
@@ -297,7 +297,7 @@ TOPICS: dict[str, Topic] = {
         ("compare offline with lab", "compare offline to lab", "compare offline timing", "offline faster than lab",
          "offline number and lab number", "combine offline", "mix offline", "add offline", "compare offline and simulated",
          "offline against lab", "compare the offline", "offline result with lab", "offline result with simulated"),
-        "I keep those two apart. The offline benchmark and the simulated lab use different library versions, so their "
+        "I keep those two apart. The offline benchmark and the DNS testbed use different library versions, so their "
         "timings must never be put side by side as one result. Ask me about one of them at a time and I'll show you its "
         "numbers.",
         _SCOPE_MD, _MEASURE, fixed=True),
@@ -351,7 +351,7 @@ TOPICS: dict[str, Topic] = {
     "stacks": Topic(
         ("stack", "draft06", "stack profile", "which stack", "latest or draft06", "draft06 or latest", "which version"),
         "There are two pinned sets of software. The offline benchmark uses latest, with the final FIPS 205 form of SLH-DSA. "
-        "The simulated lab uses draft06, an older form with the same sizes, because only there does the resolver check all "
+        "The DNS testbed uses draft06, an older form with the same sizes, because only there does the resolver check all "
         "three algorithms.",
         _SCOPE_MD, ("simulated", "live", {})),
     "greyed": Topic(
@@ -373,7 +373,7 @@ TOPICS: dict[str, Topic] = {
         ("how do i start the lab", "how to start the lab", "start the lab", "use the lab", "sign zone", "sign the zone",
          "how to sign", "how do i query", "send a query", "how to dig", "run a lookup", "make a lookup", "see packet",
          "view packet", "capture packet", "how to run this thing", "how do i use this", "where do i begin", "where do i start"),
-        "Open Simulated lab. On Prepare, choose a zone size and the algorithms, press Sign zones, then Start. After that, "
+        "Open DNS testbed. On Prepare, choose a zone size and the algorithms, press Sign zones, then Start. After that, "
         "Query lets you send lookups, switch the algorithm, empty the cache and look at the packets. Choose the Small zone "
         "size the first time.",
         _GUIDE_MD, ("simulated", "live", {})),
@@ -428,7 +428,7 @@ TOPICS: dict[str, Topic] = {
     "software": Topic(
         ("nsd", "unbound", "ldns", "which dns server", "what dns server", "which resolver", "what resolver", "software used",
          "what software", "which software", "docker", "need docker"),
-        "The simulated lab runs Verisign's MTL versions of three known tools in Docker: ldns signs the zones, NSD serves them, "
+        "The DNS testbed runs Verisign's MTL versions of three known tools in Docker: ldns signs the zones, NSD serves them, "
         "and Unbound is the resolver that checks the signatures. You need Docker for everything except Learn and looking at "
         "saved results.",
         _GUIDE_MD, ("simulated", "live", {})),
@@ -500,7 +500,7 @@ TOPICS: dict[str, Topic] = {
     "safe_lab": Topic(
         ("does this touch the internet", "leave my machine", "real domain", "internet traffic", "isolated",
          "is the lab isolated", "affect real dns"),
-        "Lab traffic stays on this machine. The offline benchmark runs with no network at all, the simulated lab uses a "
+        "Lab traffic stays on this machine. The offline benchmark runs with no network at all, the DNS testbed uses a "
         "private Docker network, and the zones use reserved names, not real domains.",
         _SCOPE_MD, ("simulated", "live", {})),
     "chitti": Topic(
@@ -539,7 +539,7 @@ INTENTS: dict[str, tuple[str, str]] = {
     "standard": ("Is MTL a standard?", "Is MTL an official standard, approved by the IETF, an RFC?"),
     "invented": ("Who invented MTL?", "Who invented MTL? Did you make this cryptography yourselves?"),
     "statistics": ("Can I trust the numbers?", "Are the measurements accurate? Can I trust them?"),
-    "two_paths": ("Offline benchmark or simulated lab?", "What is the difference between the offline benchmark and the simulated lab?"),
+    "two_paths": ("Offline benchmark or DNS testbed?", "What is the difference between the offline benchmark and the DNS testbed?"),
     "run_offline": ("How do I run the offline benchmark?", "How do I run the offline benchmark (the big test), and how long does it take?"),
     "compare_how": ("How do I compare two runs?", "How do I compare two runs or algorithms side by side?"),
     "adopt_how": ("Can I plug in my own DNS server?", "How do I plug in my own DNS server software, such as PowerDNS?"),
@@ -625,14 +625,14 @@ SMALL_TALK = (
 
 # What each page is for, shown for "what is on this page?".
 PAGE_NOTES = {
-    "home": ("This is Home. Learn explains the idea in short animations. Simulated lab runs real DNS servers. Offline "
+    "home": ("This is Home. Learn explains the idea in short animations. DNS testbed runs real DNS servers. Offline "
              "benchmark times the cryptography alone. Compare shows what MTL saves. Adoption, in the middle, lists setups you "
              "can run yourself."),
-    "learn": ("This page has three short animations: why DNSSEC needs MTL, what we measure, and what a DNS operator does step "
+    "learn": ("This page has three short animations: why post-quantum DNSSEC is hard and how MTL can help, what we measure, and what a DNS operator does step "
               "by step. Pick one on the left, click inside it, and use the arrow keys."),
     "offline": ("This is the offline benchmark. Run times signing and checking for every algorithm on one dedicated core with "
                 "no network. Results shows the tables and charts of a finished run."),
-    "simulated": ("This is the simulated lab: real DNS servers from root to leaf, and a resolver that checks signatures. Live "
+    "simulated": ("This is the DNS testbed: real DNS servers from root to leaf, and a resolver that checks signatures. Live "
                   "lab lets you sign zones and send lookups. Benchmark measures everything in one go."),
     "compare": ("This page compares saved results. Pick a run and a zone size on the left. The cards say how much less time "
                 "or data the second algorithm needs, and the charts show the same in real units. Lower is better "
@@ -797,7 +797,7 @@ def _gain_fact(ratio: float | None, col: str, base: str, cand: str) -> str:
 def result_facts(question: str) -> Answer | None:
     """Numbers for a question about size or speed, taken from the best saved run, or None if it is not such a question.
 
-    One source per answer: the offline benchmark, or the simulated lab when the question is about the lab."""
+    One source per answer: the offline benchmark, or the DNS testbed when the question is about the lab."""
     q = _norm(question)
     cols = [c for c, pat in _METRIC_WORDS if re.search(pat, q)]
     named = [a for a, pat in _ALGO_WORDS if re.search(pat, q)]
@@ -918,7 +918,7 @@ def _lab_facts(q: str, cols: list[str], named: list[str]) -> Answer:
     run_info = _best_run(fits, lambda e: max(e["datasets"], default=0))
     if run_info is None:
         return Answer(("There is no finished lab benchmark for that on this computer, so I have no numbers to show. "
-                       "Run one from Simulated lab, Benchmark, and ask me again.",),
+                       "Run one from DNS testbed, Benchmark, and ask me again.",),
                       page=("simulated", "benchmark", {}), fixed=True)
     size = n or max(run_info["datasets"])
     saved = compare.load_suite(Path(run_info["path"]))
@@ -936,7 +936,7 @@ def _lab_facts(q: str, cols: list[str], named: list[str]) -> Answer:
                       fixed=True)
     cols = [c for c in cols if not frame[c].isna().all()] or ["wire_bytes", "cold_p95_ms"]
     facts = _facts(frame, cols, base, cand, compare_hub.focus_ratios(frame, base, cand))
-    where = (f"From the simulated lab: {profile if profile == 'lossy' else (profile or 'lan').upper()} network, {size:,} names, {run_info['trials']} runs, empty cache at "
+    where = (f"From the DNS testbed: {profile if profile == 'lossy' else (profile or 'lan').upper()} network, {size:,} names, {run_info['trials']} runs, empty cache at "
              "the start. Lab timings are only indicative.")
     return Answer((*facts, where), f"lab benchmark {run_info['id']}",
                   (*page[:2], {**page[2], "cmp_a_live": run_info["id"], "cmp_ds_live": size}), fixed=True)

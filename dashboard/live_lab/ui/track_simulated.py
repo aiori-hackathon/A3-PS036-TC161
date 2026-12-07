@@ -1,4 +1,4 @@
-"""Simulated lab track: Live lab (Prepare + Query) and an independent Benchmark.
+"""DNS testbed track: Live lab (Prepare + Query) and an independent Benchmark.
 
 Live lab is the hands-on product: sign zones, inspect files, start the hierarchy, then dig and
 read packets. Benchmark does not use that lab session — it signs and measures each zone size on

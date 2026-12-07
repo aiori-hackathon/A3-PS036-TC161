@@ -17,7 +17,7 @@ macOS and Windows PowerShell.
 
 ## Tracks and pages
 
-The home page says what the lab is for, then lists the pages in the order a newcomer needs them: Learn, Simulated lab,
+The home page says what the lab is for, then lists the pages in the order a newcomer needs them: Learn, DNS testbed,
 Offline benchmark, Compare.
 The sidebar has this node's status and **Reset**. The two ways of benchmarking are tracks. A track is one page:
 a **prerequisite panel** on top, then numbered steps; the sidebar shows the settings of the step you are on, and a tick
@@ -28,22 +28,22 @@ marks a finished step. Explanations are hidden unless **Help text** (sidebar) is
 | **Prerequisite** (offline) | `cipherops-bench:latest` is on this node and matches its stack profile; build or pull it | Docker |
 | **Offline benchmark** ① Run | the harness on one pinned core, no network; pick *Quick check* or *Full run* | the image |
 | ② Results | tables, charts and downloads of a saved run | a finished run |
-| **Prerequisite** (simulated) | the three lab images for the chosen version (`draft06` or `latest`) are on this node | Docker |
-| **Simulated lab** · Live lab → Prepare | choose zone size and algorithms, **Sign zones**, **Start** the lab | the lab images |
-| **Simulated lab** · Live lab → Query | switch algorithm, dig, cold/warm cache, packets (same session as Prepare; minimal keeps lookups) | a started lab |
-| **Simulated lab** · Benchmark | independent suite: signs/measures its own lab per zone size (Live lab not required) | the lab images |
+| **Prerequisite** (DNS testbed) | the three lab images for the chosen version (`draft06` or `latest`) are on this node | Docker |
+| **DNS testbed** · Live lab → Prepare | choose zone size and algorithms, **Sign zones**, **Start** the lab | the lab images |
+| **DNS testbed** · Live lab → Query | switch algorithm, dig, cold/warm cache, packets (same session as Prepare; minimal keeps lookups) | a started lab |
+| **DNS testbed** · Benchmark | independent suite: signs/measures its own lab per zone size (Live lab not required) | the lab images |
 | **Compare** | *Algorithms side by side*, *Run against run*, and *Zone updates* | a finished benchmark |
-| **Learn** | why DNSSEC needs MTL; what an operator does | nothing |
+| **Learn** | post-quantum DNSSEC and how MTL can help; what an operator does | nothing |
 | **Adoption** | plugin contract for AIORI: shipped stacks and extension slots (other PQC / DNS stacks / drafts) | nothing |
 | **Node images** (*Manage images* on Home) | both image sets in one place, with details, stack pins and terminal commands | Docker |
 | **Reset** (the red circle in Home's sidebar) | clear only the scopes you pick (session, captures, runs, signed zones, cache) | nothing |
 
-Old links still work: `?tile=lab`, `?tile=live` and `?tile=benchmark` open the matching simulated-lab step, and
+Old links still work: `?tile=lab`, `?tile=live` and `?tile=benchmark` open the matching DNS testbed step, and
 `?tile=offline&step=run` opens a step directly.
 
 ### Topology depiction in Overview
 
-**Simulated lab → Live lab → Prepare → Overview** includes a collapsed **How this lab maps to real-world DNS**
+**DNS testbed → Live lab → Prepare → Overview** includes a collapsed **How this lab maps to real-world DNS**
 section above the readiness metrics. The left diagram explains the Internet roles; the right uses this lab's container status snapshot.
 Select a role to see every matching container, its address (once signing generates Compose), image and state.
 Use the existing sidebar **Refresh** to update; no extra polling or automatic queries are introduced.
@@ -110,7 +110,7 @@ in `tests/test_bot.py` and `tests/test_doctor.py`.
 Times every signing and verification call on one dedicated core with no network, and counts DNS message bytes. Choose a
 **Quick check** (20 / 60 / 200 names, 3 runs) or the **Full run** (50 / 500 / 5,000 names, 10 runs, about 5 hours) and
 press **Run offline benchmark**. It builds the pinned image on first use, then runs as a background job: you can leave
-the page, and **Results** fills in when it finishes. While it runs, image builds, signing and the simulated benchmark
+the page, and **Results** fills in when it finishes. While it runs, image builds, signing and the DNS testbed benchmark
 are refused, because anything else on the CPU would distort the timings.
 
 It is the same harness as `scripts/run_benchmark.sh`; the output is `results/runs/<id>/`
@@ -123,7 +123,7 @@ runner and C harness. It distinguishes Verisign MTL from liboqs's plain SLH-DSA 
 and measured cryptographic calls/encoded message sizes from modelled transport. The cache measurement uses
 dnspython, not Unbound; the offline path does not run live servers or validate a delegation chain.
 
-### Simulated (Verisign stack)
+### DNS testbed (Verisign stack)
 
 For each zone size (default 50, 500 and 5,000 names) one press of **Run benchmark** builds the hierarchy, signs it with
 every chosen algorithm (timed), repeats signing and verification on sample zones, starts the lab, replays the same
@@ -161,8 +161,8 @@ and measures nothing. There are two independent image sets:
 
 - **Offline benchmark**: `cipherops-bench:latest`. The version is fixed, because the harness needs the stack whose
   liboqs has the FIPS 205 names.
-- **Simulated lab**: `cipherops-eco-{nsd,unbound,tools}:<version>`, for the lab version picked in the panel
-  (`draft06` or `latest`). Only the simulated lab uses it.
+- **DNS testbed**: `cipherops-eco-{nsd,unbound,tools}:<version>`, for the lab version picked in the panel
+  (`draft06` or `latest`). Only the DNS testbed uses it.
 
 When something is missing the panel shows what and offers, inline, how to get it:
 
@@ -184,9 +184,9 @@ missing or does-not-match for each, and Benchmark and Lab only use images that p
 
 | Where | Numbers | Needs signing again |
 | --- | --- | --- |
-| Simulated lab · Live lab → Prepare → Zone size → **Custom…** | TLDs, leaf zones, names per leaf zone, leaf servers, seed | yes |
-| Simulated lab ③ Benchmark → **Workload mix** | NXDOMAIN share, zone and name popularity skew, query timeout | no |
-| Simulated lab ③ Benchmark → **Network profiles** | delay to client, root, TLD and leaf, and loss, for WAN and lossy | no |
+| DNS testbed · Live lab → Prepare → Zone size → **Custom…** | TLDs, leaf zones, names per leaf zone, leaf servers, seed | yes |
+| DNS testbed ③ Benchmark → **Workload mix** | NXDOMAIN share, zone and name popularity skew, query timeout | no |
+| DNS testbed ③ Benchmark → **Network profiles** | delay to client, root, TLD and leaf, and loss, for WAN and lossy | no |
 
 Prepare shows a **Planned lab** card (zones, names, containers, rough signing time) and the exact YAML. A custom shape
 gets its own lab folder named after a hash of its numbers (`eco-ui-custom-<hash>`), so results from different shapes
@@ -199,13 +199,13 @@ optional name the same way. Names keep letters, digits, `-` and `_`.
 
 - **Algorithms side by side:** one run. The result in a sentence, four figures for the focus pair, one chart (pick the
   metric) and one table with every algorithm.
-- **Run against run:** two saved runs, or one simulated run on two networks (LAN against WAN, LAN against LAN). One line
+- **Run against run:** two saved runs, or one DNS testbed run on two networks (LAN against WAN, LAN against LAN). One line
   says what differs; across two networks only what the network can change is compared.
 - **Zone updates:** what a zone change costs, from the offline zone-update experiment
   ([methodology §6.4](../../docs/methodology.md#64-evolving-zone-mtl-on-a-series-that-keeps-growing)): re-sign time and
   signature bytes per answer.
 
-Offline and simulated data are never drawn together. Intervals, zone growth, earlier signatures, bytes by tier and the
+Offline and DNS testbed data are never drawn together. Intervals, zone growth, earlier signatures, bytes by tier and the
 other detail are in each run's report and CSV files.
 
 ## Signing replay and live progress

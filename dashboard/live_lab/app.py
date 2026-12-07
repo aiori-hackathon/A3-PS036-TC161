@@ -2,7 +2,7 @@
 
     streamlit run dashboard/live_lab/app.py
 
-Layout: a home hub with two tracks, Offline benchmark (Run → Results) and Simulated lab (Live lab =
+Layout: a home hub with two tracks, Offline benchmark (Run → Results) and DNS testbed (Live lab =
 Prepare+Query, plus an independent Benchmark), then Compare, Learn, Reset and the Node images page. Each
 track checks its own images first and keeps its controls in the sidebar and its results in the main area.
 """

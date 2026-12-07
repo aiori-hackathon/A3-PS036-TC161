@@ -345,7 +345,7 @@ satisfies it. `build_html()` embeds images so the HTML is one file.
 
 ### 4.14 `dashboard/`
 
-One Streamlit app (`streamlit run dashboard/live_lab/app.py`; `dashboard/app.py` launches it). Home shows Learn, the two tracks **Simulated lab** (Prepare → Query → Benchmark) and **Offline benchmark** (Run → Results), Compare and
+One Streamlit app (`streamlit run dashboard/live_lab/app.py`; `dashboard/app.py` launches it). Home shows Learn, the two tracks **DNS testbed** (Prepare → Query → Benchmark) and **Offline benchmark** (Run → Results), Compare and
 Adoption; Reset and the Node images page (Manage images) are in its sidebar. It drives the multi-zone lab in `ecosystem/` and starts the
 offline harness as a background job.
 
@@ -355,12 +355,12 @@ offline harness as a background job.
 | `live_lab/ui/` | the pages: `home` (node status and the two tracks), `track_offline` and `track_simulated` (a prerequisite panel from `setup`, then numbered steps reusing `benchmark_offline`, `lab`, `live` and `benchmark_simulated`), `setup` (the prerequisite panel and the Node images page), `compare_page`, `learn`, `reset`, plus `common` (shared state, navigation, the step bar and the help-text switch) and `activity` (the activity log) |
 | `live_lab/glossary.py` | the one list of labels and their explanations (the ⓘ icons) |
 | `live_lab/driver.py` | job and suite status, the rule that nothing disturbs a running benchmark, stack pins and image pulls; it re-exports `lab.py` (lab handle and Docker Compose operations), `shapes.py` (zone sizes and estimates) and `artifacts.py` (manifests, saved runs, session, reset) |
-| `live_lab/suite.py`, `suite_report.py` | the simulated benchmark and its report |
+| `live_lab/suite.py`, `suite_report.py` | the DNS testbed benchmark and its report |
 | `live_lab/offline_job.py` | runs `docker compose build` and the harness (`cipherops.runner run`) as a background job; state in `ecosystem/jobs/_offline/` |
 | `live_lab/build_job.py`, `prepare_job.py` | the image build and the signing as background jobs with live logs |
 | `live_lab/compare.py`, `compare_hub.py` | results of both paths reduced to one shape for the Compare tile; the offline side reads `results/runs/` |
 
-Offline and simulated results are never drawn together. See [the dashboard guide](../dashboard/live_lab/README.md).
+Offline and DNS testbed results are never drawn together. See [the dashboard guide](../dashboard/live_lab/README.md).
 
 ### 4.15 `src/cipherops/crosscheck.py` and `src/cipherops/live.py`
 
@@ -402,7 +402,7 @@ docker run --rm --network none cipherops-bench:latest \
 - `docker/Dockerfile`: one build graph for every image of a stack. The `toolchain` stage builds OpenSSL, liboqs and
   Verisign MTL at the versions in the stack profile (`ecosystem/stacks/<profile>.env`), from source (MTL compiled with
   `-O2` because upstream forces `-O0`; source unmodified). Four targets share it: `bench` (the offline harness image:
-  libraries, NSD, tcpdump, pinned Python packages, `mtlbench`, the package) and the simulated lab's `nsd`, `unbound`
+  libraries, NSD, tcpdump, pinned Python packages, `mtlbench`, the package) and the DNS testbed's `nsd`, `unbound`
   and `tools` (ldns signer, resolver and client). Each image records the pins it was built from as `io.cipherops.*`
   labels, which the Node images page checks against the stack profile.
 - `docker/build.yml`: builds those targets (`docker compose -f docker/build.yml --env-file <profile>.env build [bench |

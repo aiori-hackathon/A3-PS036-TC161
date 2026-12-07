@@ -1,4 +1,4 @@
-# Learn: why DNSSEC needs MTL
+# Learn: post-quantum DNSSEC and how MTL can help
 
 New to DNSSEC, post-quantum signatures or Merkle Tree Ladder (MTL) mode? Start here. This takes about ten
 minutes and needs no prior knowledge. Everything on this page is background; the measured results are in the
@@ -14,7 +14,7 @@ first, because GitHub shows HTML as source); arrow keys step, space plays. The d
 | --- | --- |
 | [why-dnssec-needs-mtl.html](why-dnssec-needs-mtl.html) | seven scenes from a poisoned cache to the packet-size problem, ending with where the IETF drafts stand |
 | [mtl-dnssec-ops-walkthrough.html](mtl-dnssec-ops-walkthrough.html) | what an operator does to bring up a signed zone and add a record, for plain SLH-DSA and for MTL (byte figures are illustrative) |
-| [what-we-measure.html](what-we-measure.html) | the four PS-036 measurements, how the offline harness and the simulated lab each measure them, what each cannot tell you, and which claims the results support; it contains no results |
+| [what-we-measure.html](what-we-measure.html) | the four PS-036 measurements, how the offline harness and the DNS testbed each measure them, what each cannot tell you, and which claims the results support; it contains no results |
 
 ## The story in six steps
 

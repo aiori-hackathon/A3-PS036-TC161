@@ -48,7 +48,7 @@ TILES = {
     },
     "simulated": {
         "icon": "🧪",
-        "title": "Simulated lab",
+        "title": "DNS testbed",
         "pitch": "Run real DNS servers from root to leaf and watch signed answers travel.",
         "cta": "Open",
     },

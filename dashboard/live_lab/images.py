@@ -57,7 +57,7 @@ MODES = {
     "simulated": ("nsd", "unbound", "tools"),
     "all": ("bench", "nsd", "unbound", "tools"),
 }
-MODE_TITLE = {"offline": "Offline benchmark", "simulated": "Simulated lab", "all": "Both"}
+MODE_TITLE = {"offline": "Offline benchmark", "simulated": "DNS testbed", "all": "Both"}
 # The stack-profile keys each image is built from.
 ROLE_PINS = {
     "bench": ("OPENSSL_TAG", "LIBOQS_TAG", "MTL_COMMIT"),

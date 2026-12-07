@@ -16,7 +16,7 @@ from live_lab import suite as suite_mod
 from live_lab.ui.common import ROOT, _go, _page_header, _sidebar_brand, box, sb
 
 CMP_VIEWS = {"algorithms": "Algorithms side by side", "runs": "Run against run", "evolution": "Zone updates"}
-CMP_SOURCES = {"offline": "Offline (harness)", "live": "Simulated (Verisign stack)"}
+CMP_SOURCES = {"offline": "Offline (harness)", "live": "DNS testbed (Verisign stack)"}
 CMP_SOURCE_NOTE = {
     "offline": "Reference timings: one dedicated core, repeated trials.",
     "live": "Real Unbound and NSD in containers: real packets and cache, indicative timings.",
@@ -372,8 +372,8 @@ def compare_page(h: driver.LabHandle, stt: dict) -> None:
             st.info("No offline run yet. Start one in the Offline benchmark.")
             st.button("Go to the Offline benchmark", on_click=_go, args=("offline", "run"), key="cmp_to_bench_off")
         else:
-            st.info("No finished simulated benchmark yet. Run one in the Simulated lab.")
-            st.button("Go to the Simulated benchmark", on_click=_go, args=("simulated", "benchmark"),
+            st.info("No finished DNS testbed benchmark yet. Run one in the DNS testbed.")
+            st.button("Go to the DNS testbed benchmark", on_click=_go, args=("simulated", "benchmark"),
                       key="cmp_to_bench")
         return
     if view == "runs" and not any(compare_hub.partners(cat, e) for e in cat):

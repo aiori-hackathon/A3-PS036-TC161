@@ -334,7 +334,7 @@ Measured MTL sizes are compared against the section 12 maximum formulas in
 
 ## 10. Live lab (second measurement path)
 
-The dashboard calls this path **Simulated (Verisign stack)**.
+The dashboard calls this path **DNS testbed (Verisign stack)**.
 
 `dashboard/live_lab` and `ecosystem/` run a multi-zone hierarchy (root, one
 TLD, leaf zones) with unmodified NSD servers and a validating Unbound, so the

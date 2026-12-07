@@ -201,7 +201,7 @@ def _pins_tab() -> None:
         algos = st.text_input("Algorithms hint (optional)", placeholder="mtl,slh-dsa")
         notes = st.text_area("Notes (optional)")
         overwrite = st.checkbox("Overwrite if this stack name already exists")
-        build_now = st.checkbox("Start simulated-lab image build after save", value=True)
+        build_now = st.checkbox("Start DNS testbed image build after save", value=True)
         submitted = st.form_submit_button("Save stack profile", type="primary")
     if submitted:
         try:
@@ -251,7 +251,7 @@ def _build_panel() -> None:
 def adopt_page(h, stt: dict) -> None:  # noqa: ARG001
     _page_header("adopt", h, stt)
     st.markdown(
-        "Choose a **lane**, build its images, then open Simulated → Live lab "
+        "Choose a **lane**, build its images, then open DNS testbed → Live lab "
         "(or Benchmark). "
         f"Default: **{driver.stack_label(driver.DEFAULT_STACK)}** on Verisign NSD + Unbound."
     )

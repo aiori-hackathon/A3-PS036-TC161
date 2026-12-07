@@ -62,7 +62,7 @@ def read_pins(stack: str) -> dict[str, str]:
 
 
 def list_stacks() -> list[dict]:
-    """Every stack profile on disk, with image readiness for the simulated lab."""
+    """Every stack profile on disk, with image readiness for the DNS testbed."""
     rows = []
     for path in sorted(STACKS_DIR.glob("*.env")):
         pins = read_pins(path.stem)

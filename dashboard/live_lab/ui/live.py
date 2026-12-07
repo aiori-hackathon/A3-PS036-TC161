@@ -1,4 +1,4 @@
-"""Simulated lab, Query step: query, dig and cold/warm cache panels, and the packet views."""
+"""DNS testbed, Query step: query, dig and cold/warm cache panels, and the packet views."""
 
 from __future__ import annotations
 
@@ -382,9 +382,14 @@ def query_panel(h: driver.LabHandle, stt: dict) -> None:
         cache = _cache_state(row)
         m = st.columns(6 if cache else 5)
         m[0].metric("RCODE", row.get("rcode", "—"))
-        m[1].metric("AD", "YES" if row.get("ad") else "no")
+        m[1].metric("AD (Authenticated Data)", "YES" if row.get("ad") else "no",
+                    help="The DNS header flag the resolver sets when it validated the answer's DNSSEC signatures "
+                         "all the way up to the root trust anchor.")
         m[2].metric("Transport", row.get("transport", "—"))
-        m[3].metric("Bytes", f"{(row.get('tcp_response_bytes') or row.get('response_bytes') or 0):,}")
+        m[3].metric("Bytes", f"{(row.get('tcp_response_bytes') or row.get('response_bytes') or 0):,}",
+                    help="Size of the answer the resolver sent back to the client. Over TCP it includes the 2-byte "
+                         "length prefix. The resolver's own traffic to the root, TLD and leaf servers is in the "
+                         "packet capture (Upstream B).")
         m[4].metric("Latency", f"{row.get('latency_ms', 0):.1f} ms")
         if cache:
             m[5].metric("Resolver cache", cache, help="From the resolver's own counters for this lookup. hit: answered "
@@ -724,7 +729,7 @@ def live_results(h: driver.LabHandle) -> None:
 
 
 def live_body(h: driver.LabHandle, stt: dict) -> None:
-    """Step 3 of the simulated lab: query the running lab and inspect the packets."""
+    """Step 3 of the DNS testbed: query the running lab and inspect the packets."""
     if minimal.enabled():  # Cold vs warm flushes the shared resolver, so it is left out
         query, dig_tab, results = st.tabs(["Query", "dig terminal", "Results"])
     else:

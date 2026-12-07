@@ -101,7 +101,7 @@ What each test file covers: [architecture §4.16](architecture.md#416-tests).
 | Symptom | Cause and fix |
 | --- | --- |
 | `Permission denied` under `ecosystem/work` or `results` | Docker creates files as root on Linux. The dashboard's **Reset** removes them; by hand use `sudo rm -rf`. |
-| **Sign zones** or **Start** is disabled in Simulated lab | The lab images for the chosen stack are not on this node, or do not match its profile. Open **Manage images** on Home and build or pull them. |
+| **Sign zones** or **Start** is disabled in DNS testbed | The lab images for the chosen stack are not on this node, or do not match its profile. Open **Manage images** on Home and build or pull them. |
 | Every query to `slh-dsa` returns SERVFAIL on `latest` | Known limitation of that stack; use `draft06` for the lab. |
 | `cpuset` error when the harness container starts | The host has fewer than 3 cores; pass another core number as the script's second argument. |
 | Buttons are greyed out or say "busy" | A benchmark, image build or signing job is running and owns the lab or the CPU; wait or cancel it. |

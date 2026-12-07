@@ -9,11 +9,11 @@ from live_lab.ui.common import ROOT, _go, _hint, _page_header, _sidebar_brand, c
 
 LEARN_DIR = ROOT / "docs" / "learn"
 LEARN_PAGES = {
-    "why": ("Why DNSSEC needs MTL", "why-dnssec-needs-mtl.html", 1180,
+    "why": ("Post-quantum DNSSEC: why it is hard, and how MTL can help", "why-dnssec-needs-mtl.html", 1180,
             "Seven short animated scenes, from a poisoned cache to where the IETF drafts stand. Click inside the animation "
             "first, then use → and ← to step and space to play."),
     "measure": ("What we measure, and why two modes", "what-we-measure.html", 1300,
-                "The four PS-036 measurements and who pays for each, how the offline harness and the simulated lab "
+                "The four PS-036 measurements and who pays for each, how the offline harness and the DNS testbed "
                 "measure them, what each mode cannot tell you, and which claims the results support."),
     "ops": ("Operator walkthrough", "mtl-dnssec-ops-walkthrough.html", 1500,
             "What a DNS operator does, step by step, for SLH-DSA and for SLH-DSA with MTL: bring up a signed zone, then "
@@ -60,5 +60,5 @@ def learn_page(h: driver.LabHandle, stt: dict) -> None:
     st.markdown(f"**{title}**")
     st.iframe(_learn_html(name, page.stat().st_mtime), height=height, alt=title)
     st.caption("A teaching aid, not a measurement: its sizes are illustrative or the draft's maximum-size formulas. "
-               "The measured results are in the Offline benchmark and Simulated lab tracks, in Compare and in each run's report.")
+               "The measured results are in the Offline benchmark and DNS testbed tracks, in Compare and in each run's report.")
     st.button("Back to Home", on_click=_go, args=("home",), key="learn_home")

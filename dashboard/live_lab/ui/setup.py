@@ -3,11 +3,11 @@
 Two independent image sets, each with its own card, version, status and button:
 
     Offline benchmark   cipherops-bench:latest                      (always the `latest` stack)
-    Simulated lab       cipherops-eco-{nsd,unbound,tools}:<stack>   (the stack chosen in the sidebar)
+    DNS testbed       cipherops-eco-{nsd,unbound,tools}:<stack>   (the stack chosen in the sidebar)
 
 Either set is built here from docker/Dockerfile or pulled from a registry. Afterwards it is checked against the stack
 profile (ecosystem/stacks/<stack>.env); the two tracks only use images that pass. Signing zones and starting a lab are
-Simulated lab → Prepare; measuring is Offline benchmark → Run and Simulated lab → Benchmark."""
+DNS testbed → Prepare; measuring is Offline benchmark → Run and DNS testbed → Benchmark."""
 
 from __future__ import annotations
 
@@ -100,7 +100,7 @@ _SOURCE_HELP = ("Build compiles everything on this node (tens of minutes the fir
                 "someone already built from the same stack profile; they are verified after the pull.")
 _REGISTRY_HELP = ("Namespace holding cipherops-bench, cipherops-eco-nsd, -unbound and -tools, tagged with the stack "
                   "name. Published with scripts/publish_images.sh.")
-_VERSION_HELP = ("Which pinned Verisign image set the simulated lab runs. "
+_VERSION_HELP = ("Which pinned Verisign image set the DNS testbed runs. "
                  "**Condensed MTL**: condensed signatures by default (lab default). "
                  "**Always-full MTL**: every MTL RRSIG is full. "
                  "**Newest Verisign (Nov 2026)**: the resolver says which ladders it has; works with separate KSK and ZSK. "
@@ -251,7 +251,7 @@ def _job_body() -> None:
 
 def _details(offline_rows: list[images.ImageStatus], lab_rows: list[images.ImageStatus]) -> None:
     table = pd.DataFrame([{
-        "Used by": "Offline benchmark" if s.role == "bench" else "Simulated lab",
+        "Used by": "Offline benchmark" if s.role == "bench" else "DNS testbed",
         "Image": s.ref, "State": STATE_TEXT[s.state],
         "ID": s.image_id or "-", "Size (MB)": s.size_mb or None,
         "Built": s.created[:19].replace("T", " ") if s.created else "-",
@@ -295,7 +295,7 @@ def image_step(h: driver.LabHandle, stt: dict) -> None:
                    stack_note="fixed: needs liboqs's FIPS 205 names",
                    purpose="One pinned core, no network.",
                    tile="offline", step="run", cta="Run →", busy=busy)
-    lab = dict(title="Simulated lab", mode="simulated", stack=h.stack, rows=lab_rows,
+    lab = dict(title="DNS testbed", mode="simulated", stack=h.stack, rows=lab_rows,
                stack_note="change it in the sidebar",
                purpose="Containerised root, TLD and leaf servers with a validating resolver.",
                tile="simulated", step="live", cta="Live lab →", busy=busy)

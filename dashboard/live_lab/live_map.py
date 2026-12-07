@@ -1,4 +1,4 @@
-"""Live state for the two operation pictures: the simulated lab map and the offline code path.
+"""Live state for the two operation pictures: the DNS testbed map and the offline code path.
 
 Each picture is an HTML page in an iframe that is drawn once. Redrawing it every second would reload it, so the
 pictures follow the work through a hidden *beacon* instead: a small element in the page that the polling code
@@ -39,10 +39,10 @@ def to_json(data: dict) -> str:
     return json.dumps(data).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
 
-# ─────────────────────────── simulated lab ───────────────────────────
+# ─────────────────────────── DNS testbed ───────────────────────────
 
 def lab(s: lab_guide.State, *, signing: dict | None = None, phase: str = "", error: str = "") -> dict:
-    """The simulated lab map's state.
+    """The DNS testbed map's state.
 
     ``signing`` is ``prepare_job.live_state()`` while zones are being signed. ``phase`` is ``starting`` or
     ``stopping`` while the sidebar waits for Docker.

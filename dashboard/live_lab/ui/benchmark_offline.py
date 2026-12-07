@@ -34,7 +34,7 @@ def _sidebar_bench_offline(h: driver.LabHandle, stt: dict) -> None:
     problem = offline_image_problem(stt)
     busy = bool(suite_mod.running_suite() or image_job.is_running() or driver.active_prepare_tags())
     if busy:
-        st.sidebar.warning("A simulated benchmark, image build or pull, or signing job is running. Wait for it to finish.")
+        st.sidebar.warning("A DNS testbed benchmark, image build or pull, or signing job is running. Wait for it to finish.")
     if st.sidebar.button("Run offline benchmark", key="btn_offline", type="primary", width="stretch",
                          disabled=offline_job.is_running() or busy or bool(problem)):
         try:
@@ -161,7 +161,7 @@ def _offline_bundle_bytes(path: str, mtime: float) -> bytes:
 
 
 def _offline_downloads(path: Path, rid: str, ds: str, table: pd.DataFrame | None) -> None:
-    """The same kind of downloads as a simulated run: the report, the table on screen, and the trial file."""
+    """The same kind of downloads as a DNS testbed run: the report, the table on screen, and the trial file."""
     report_html = path / "report.html"
     report_md = path / "report.md"
     trials = path / "trials.csv"

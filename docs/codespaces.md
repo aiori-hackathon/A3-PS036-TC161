@@ -12,19 +12,19 @@ bind mounts work as they do locally), forwards port 8501 and sets the Streamlit 
 
 Observed while verifying in Codespaces:
 
-| Machine (cores / RAM / storage) | Free tier | Offline harness | Simulated lab (Verisign stack) |
+| Machine (cores / RAM / storage) | Free tier | Offline harness | DNS testbed (Verisign stack) |
 | --- | --- | --- | --- |
 | 4 / 16 GB / 32 GB | yes | works | **does not work**: the lab runs about 7 containers pinned to cores 2-5 |
 | 8 / 32 GB / 64 GB | no (paid) | works | works |
 
 The dev container requests the 4 / 16 / 32 minimum so free users can open it and run the offline benchmark. For the
-simulated lab, pick the 8 / 32 / 64 machine when creating the codespace (or change the machine type of an existing one
+DNS testbed, pick the 8 / 32 / 64 machine when creating the codespace (or change the machine type of an existing one
 under **Codespaces → Change machine type**), or run it locally (see [Getting started](getting-started.md)).
 
 ## Steps
 
 1. Click the badge above and choose a **4-core** machine for the offline benchmark, or an **8-core** one for the
-   simulated lab (see the table above).
+   DNS testbed (see the table above).
 2. Wait for the container to finish creating, then start the dashboard and open port 8501 from the **Ports** tab:
 
    ```bash
@@ -32,7 +32,7 @@ under **Codespaces → Change machine type**), or run it locally (see [Getting s
    ```
 
 3. Open **Offline benchmark**. If its prerequisite panel says the image is missing, press **Build image** (a 4-core
-   machine can build it) or **Pull from registry**, then **① Run → Quick check**. **Simulated lab** has the same panel
+   machine can build it) or **Pull from registry**, then **① Run → Quick check**. **DNS testbed** has the same panel
    for its three lab images.
 
 The command line works too: see [Getting started](getting-started.md#offline-benchmark-command-line).
