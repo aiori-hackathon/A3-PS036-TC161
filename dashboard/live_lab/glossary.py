@@ -19,8 +19,8 @@ TERMS: dict[str, tuple[str, str]] = {
                   "ml-dsa / ml-dsa-mtl (ML-DSA-44 ± MTL, active kaizer draft)."),
     "key_scheme": ("Key scheme",
                    "CSK: one Combined Signing Key per zone (lab default). KSK+ZSK: separate key-signing and "
-                   "zone-signing keys. On Condensed MTL, KSK+ZSK often fails Unbound DS/ladder validation; "
-                   "Always-full MTL is the stack to re-check that path."),
+                   "zone-signing keys. On Condensed MTL, MTL lookups usually fail with KSK+ZSK (a known bug in "
+                   "that version); Newest Verisign (Nov 2026) handles it."),
     "sign_zones": ("Sign zones",
                    "Signs every zone of the hierarchy for each selected algorithm (what ldns-signzone or "
                    "dnssec-signzone do on a real zone) and writes the server configuration."),
@@ -104,12 +104,21 @@ TERMS: dict[str, tuple[str, str]] = {
     "resign_time": ("Re-sign time",
                     "Time to produce the signatures needed after one update: one signature for MTL, one per changed "
                     "record for SLH-DSA."),
-    "stale_cache": ("Stale resolver cache",
-                    "A resolver that has not refreshed since earlier updates. Answers it cannot check with a short "
-                    "MTL signature carry a full signature instead."),
-    "mtl_internals": ("MTL internals",
-                      "The Merkle Tree Ladder itself: its rungs and which leaves they cover. Only needed to follow "
-                      "the draft."),
+    # what the machine was doing meanwhile
+    "host_cpu": ("Host CPU",
+                 "Share of all the host's CPU cores that were busy, averaged over the measurement. Peak is the "
+                 "busiest sample. With Docker Desktop the host is its Linux VM."),
+    "host_memory": ("Host memory",
+                    "Most memory in use on the host at any sample, out of what it has. File cache the system can "
+                    "drop is not counted."),
+    "bench_cpu": ("Benchmark CPU",
+                  "CPU used by the benchmark container while signing and verifying. 100% is one core fully busy; "
+                  "the benchmark is pinned to a single core."),
+    "bench_memory": ("Benchmark memory", "Most memory the benchmark container held while signing and verifying."),
+    "resolver_cpu": ("Resolver CPU",
+                     "CPU used by the validating resolver (Unbound) while the lookups ran, over all algorithms "
+                     "together. 100% is one core fully busy."),
+    "resolver_memory": ("Resolver memory", "Most memory the resolver's container held, caches included."),
 }
 
 

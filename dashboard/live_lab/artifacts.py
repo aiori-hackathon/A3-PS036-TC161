@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from live_lab import minimal as _minimal
-from live_lab.driver import ECO, _run, jobs_dir, list_stacks, require_no_suite, require_not_signing
+from live_lab.driver import ECO, KEY_SCHEMES, _run, jobs_dir, list_stacks, require_no_suite, require_not_signing
 from live_lab.lab import LabHandle, compose_cmd
 from live_lab.shapes import ZONE_SIZE_PRESETS
 
@@ -559,7 +559,7 @@ def live_capture_inventory() -> list[dict]:
 
 
 def infer_ui_from_disk() -> dict:
-    """Best-effort stack/zone after a hard refresh: prefs, else newest live captures."""
+    """Stack and zone size after a browser refresh: the saved choice, else the newest live captures."""
     prefs = load_ui_prefs()
     out: dict = {}
     if prefs.get("stack") in list_stacks():
@@ -568,19 +568,14 @@ def infer_ui_from_disk() -> dict:
         out["zone_size"] = prefs["zone_size"]
     if prefs.get("scenarios"):
         out["scenarios"] = list(prefs["scenarios"])
+    if prefs.get("key_scheme") in KEY_SCHEMES:
+        out["key_scheme"] = prefs["key_scheme"]
 
+    # A saved choice wins, also for a version that has no captures yet (one just built in Adoption).
+    if out.get("stack"):
+        return out
     inv = live_capture_inventory()
     if not inv:
-        return out
-
-    pref_tag = None
-    z = out.get("zone_size")
-    if z in ZONE_SIZE_PRESETS and out.get("stack"):
-        pref_tag = f"{ZONE_SIZE_PRESETS[z]['name']}-{out['stack']}"
-    pref_has_pcaps = pref_tag is not None and any(r["tag"] == pref_tag for r in inv)
-
-    # Keep saved lab when it still has captures. Otherwise (fresh browser / empty lab) follow newest.
-    if pref_has_pcaps:
         return out
     top = inv[0]
     if top.get("stack"):

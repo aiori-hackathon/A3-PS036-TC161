@@ -3,28 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cipherops</title>
+<title>CipherOps</title>
 <style>
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
   #stage { position: relative; width: 100%; height: 100vh; }
+  #open { position: absolute; inset: 0;      /* no visible frame: the picture fades out before it reaches an edge */
+          -webkit-mask: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent),
+                        linear-gradient(transparent, #000 15%, #000 calc(100% - 12px), transparent);
+          -webkit-mask-composite: source-in;
+          mask: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent),
+                linear-gradient(transparent, #000 15%, #000 calc(100% - 12px), transparent);
+          mask-composite: intersect; }
   #stage::before { content: ""; position: absolute; inset: 0; pointer-events: none;
-                   background: radial-gradient(ellipse 44% 58% at 50% 47%, rgba(61,123,224,.14), transparent 72%); }
+                   background: radial-gradient(ellipse 44% 58% at 50% 47%, rgba(61,123,224,.04), transparent 72%); }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
            filter: drop-shadow(0 0 5px rgba(90,160,255,.26)); transition: opacity .25s ease; }
-  #pips { position: absolute; left: 0; right: 0; bottom: 6px; display: flex; justify-content: center; gap: 6px; }
-  #pips button { position: relative; width: 6px; height: 6px; padding: 0; border: 0; border-radius: 999px;
-                 background: rgba(250,250,250,.22); cursor: pointer;
-                 transition: width .35s ease, background .35s ease; }
-  #pips button::after { content: ""; position: absolute; inset: -7px -3px; }
-  #pips button:hover { background: rgba(250,250,250,.5); }
-  #pips button.on { width: 18px; background: #ff4b4b; }
-  #pips button:focus-visible { outline: 2px solid #7cc4ff; outline-offset: 3px; }
 </style>
 </head>
 <body>
 <div id="stage">
-  <canvas id="dots" role="img" aria-label="Dots that gather into the lab's ideas, one after another"></canvas>
-  <div id="pips"></div>
+  <div id="open"><canvas id="dots" role="img" aria-label="Dots that gather into the lab's ideas, one after another"></canvas></div>
 </div>
 <script>
 (() => {
@@ -32,7 +30,7 @@
 
   const LOGO_SRC = "__LOGO__";          // data URI of the team mark, or empty
   const GRID = 3.5;                      // px between dots in a settled shape
-  const FOOT = 20;                       // px kept free for the row of small dots that pick a shape
+  const FOOT = 12;                       // px kept free under the platform, where its glow fades out
   const UNIT_W = 300, UNIT_H = 190;      // every shape is drawn in this box, then scaled to fit
   const CAP = 2600, DUST = 70;           // most dots a shape may use; faint background dots
   const HOLD = 4800;                     // ms per shape, including the move into it
@@ -40,6 +38,8 @@
   const RING = true;                     // glass platform the shapes stand on; false removes it and its space
   const FLAT = .085;                     // platform depth to width: a stage seen from a low eye line
   const BELOW = RING ? 26 : 0;           // shape units kept under the shapes for the front of the platform
+  const HOVER = 5;                       // shape units between a shape and the platform it floats over
+  const ROOM = 18;                       // px kept free above the shapes, so dots on the move do not meet the edge
   const TAU = Math.PI * 2;
 
   const INK = { silver: "207,216,234", blue: "111,182,255", deep: "61,123,224", green: "95,224,165",
@@ -49,7 +49,6 @@
   const stage = document.getElementById("stage");
   const canvas = document.getElementById("dots");
   const ctx = canvas.getContext("2d");
-  const pips = document.getElementById("pips");
   const off = document.createElement("canvas");
   const g = off.getContext("2d", { willReadFrequently: true });
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -84,25 +83,28 @@
       } },
     { id: "mtl", name: "Merkle Tree Ladder",
       draw() {
-        g.font = '800 132px "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
+        g.font = '800 120px "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif';
         g.textAlign = "center"; g.textBaseline = "alphabetic";
         const k = Math.min(1, 284 / g.measureText("MTL").width);
-        g.translate(150, 95); g.scale(k, k);
+        g.translate(150, 95); g.scale(k, k * 1.42);       // taller, so the letters fill the stage like the other shapes
         const fill = g.createLinearGradient(-135, 0, 135, 0);
         fill.addColorStop(0, ink("silver")); fill.addColorStop(.55, ink("blue")); fill.addColorStop(1, ink("deep"));
         g.fillStyle = fill; g.fillText("MTL", 0, 46);
       } },
-    { id: "valid", name: "Validated", soft: true,
+    { id: "valid", name: "Validated",
       draw(lw) {
         g.beginPath();
         g.moveTo(150, 6); g.lineTo(216, 30); g.lineTo(216, 88);
         g.bezierCurveTo(216, 134, 186, 164, 150, 184);
         g.bezierCurveTo(114, 164, 84, 134, 84, 88);
         g.lineTo(84, 30); g.closePath();
-        g.fillStyle = ink("deep", .22); g.fill();
-        g.strokeStyle = ink("blue"); g.lineWidth = lw(7); g.stroke();
-        g.strokeStyle = ink("green"); g.lineWidth = lw(12);
-        g.beginPath(); g.moveTo(116, 97); g.lineTo(142, 123); g.lineTo(187, 70); g.stroke();
+        const body = g.createLinearGradient(0, 6, 0, 184);
+        body.addColorStop(0, "rgb(44,78,140)"); body.addColorStop(1, "rgb(26,44,84)");
+        g.fillStyle = body; g.fill();
+        g.strokeStyle = ink("blue"); g.lineWidth = lw(8); g.stroke();
+        const tick = () => { g.beginPath(); g.moveTo(117, 97); g.lineTo(142, 122); g.lineTo(186, 70); g.stroke(); };
+        g.globalCompositeOperation = "destination-out"; g.lineWidth = lw(12) + 12; tick();
+        g.globalCompositeOperation = "source-over"; g.strokeStyle = ink("green"); g.lineWidth = lw(12); tick();
       } },
   ];
   let shapes = [];
@@ -110,9 +112,9 @@
   /** Read the off-screen drawing back on a staggered grid: evenly spaced dots, thinner where the paint is faint. */
   function sample(shape) {
     const w = off.width, h = off.height, d = g.getImageData(0, 0, w, h).data, out = [];
-    const rowH = GRID * 0.866;
+    const rowH = step_px * 0.866;
     for (let y = rowH / 2, row = 0; y < h; y += rowH, row++) {
-      for (let x = row & 1 ? GRID : GRID / 2; x < w; x += GRID) {
+      for (let x = row & 1 ? step_px : step_px / 2; x < w; x += step_px) {
         const i = ((y | 0) * w + (x | 0)) * 4, a = d[i + 3];
         // solid paint gives a clean edge; only a shape with translucent paint is thinned out by its opacity
         if (shape.soft ? a < 28 || Math.random() * 255 > a : a < 128) continue;
@@ -136,19 +138,19 @@
   const paint = new Array(MAX).fill("rgb(118,140,184)");
   const tinting = new Uint8Array(MAX);
   const order = new Uint16Array(MAX);
-  let n = 0, W = 0, H = 0, scale = 1, cur = -1, clock = 0, nextAt = 0;
-  const ring = { y: 0, rx: 0, ty: 0, trx: 0 };   // where the platform is, and where the current shape wants it
+  let n = 0, W = 0, H = 0, scale = 1, step_px = GRID, cur = -1, clock = 0, nextAt = 0;
+  const ring = { y: 0, rx: 0 };          // the platform: one place and one size for every shape
 
-  /** Where a shape stands: the platform sits at its lowest dots and reaches a little past its sides. */
-  function footing(pool) {
+  /** Put a shape in the middle of the platform, floating just above it. */
+  function stand(pool) {
     let x0 = Infinity, x1 = -Infinity, y1 = 0;
     for (let p = 0; p < pool.length; p += 5) {
       if (pool[p] < x0) x0 = pool[p];
       if (pool[p] > x1) x1 = pool[p];
       if (pool[p + 1] > y1) y1 = pool[p + 1];
     }
-    const rx = Math.min(W / 2 - 12, Math.max((x1 - x0) * .62, UNIT_W * scale * .42));
-    return { y: y1 - rx * FLAT * .3, rx };
+    const dx = W / 2 - (x0 + x1) / 2, dy = ring.y - HOVER * scale - y1;
+    for (let p = 0; p < pool.length; p += 5) { pool[p] += dx; pool[p + 1] += dy; }
   }
 
   function shuffle(a, len) {
@@ -166,16 +168,18 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const areaH = H - FOOT;
     off.width = W; off.height = areaH;
-    scale = Math.min((W - 24) / UNIT_W, (areaH - 8) / (UNIT_H + BELOW), 1.3);
-    const ox = (W - UNIT_W * scale) / 2, oy = (areaH - (UNIT_H + BELOW) * scale) / 2 + 2;
-    const lw = (w) => Math.max(w, (GRID + 1) / scale);   // never thinner than the grid, or lines would break up
+    scale = Math.min((W - 24) / (UNIT_W * 1.16), (areaH - ROOM) / (UNIT_H + BELOW), 1.3);
+    const ox = (W - UNIT_W * scale) / 2, oy = ROOM + (areaH - ROOM - (UNIT_H + BELOW) * scale) / 2;
+    ring.y = oy + (UNIT_H + 4) * scale; ring.rx = UNIT_W * scale * .5;
+    step_px = GRID * Math.max(1, scale);
+    const lw = (w) => Math.max(w, (step_px + 1) / scale);   // never thinner than the grid, or lines would break up
     let most = 0;
     for (const s of shapes) {
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, off.width, off.height);
       g.setTransform(scale, 0, 0, scale, ox, oy);
       g.save(); g.lineCap = "round"; g.lineJoin = "round"; s.draw(lw); g.restore();
       s.pool = sample(s);
-      s.foot = footing(s.pool);
+      stand(s.pool);
       most = Math.max(most, s.pool.length / 5);
     }
     const want = Math.min(most, CAP) + DUST;
@@ -205,8 +209,10 @@
         tx[i] = pool[p]; ty[i] = pool[p + 1]; tr[i] = pool[p + 2]; tg[i] = pool[p + 3]; tb[i] = pool[p + 4];
         ta[i] = .8 + Math.random() * .2;
       } else if (j < use + DUST) {
-        tx[i] = Math.random() * W; ty[i] = Math.random() * areaH; tr[i] = 118; tg[i] = 140; tb[i] = 184;
-        ta[i] = .1 + Math.random() * .16;
+        const turn = Math.random() * TAU, far = .35 + .65 * Math.sqrt(Math.random());
+        tx[i] = W / 2 + Math.cos(turn) * far * W * .46; ty[i] = areaH * .5 + Math.sin(turn) * far * areaH * .46;
+        tr[i] = 118; tg[i] = 140; tb[i] = 184;
+        ta[i] = (.34 - .24 * far) * (.6 + Math.random() * .4);
       } else {
         tx[i] = W / 2 + (Math.random() - .5) * spread; ty[i] = areaH / 2 + (Math.random() - .5) * spread * .6;
         ta[i] = 0;
@@ -217,16 +223,10 @@
         r[i] = tr[i]; gn[i] = tg[i]; b[i] = tb[i];
       } else {                            // loosen first, then leave in a wave from left to right
         wake[i] = clock + (x[i] / W) * 380 + Math.random() * 220;
-        vx[i] += (Math.random() - .5) * 5; vy[i] += (Math.random() - .5) * 5;
+        vx[i] += (Math.random() - .5) * 3.6; vy[i] += (Math.random() - .5) * 2.4;
       }
     }
-    ring.ty = s.foot.y; ring.trx = s.foot.rx;
-    if (instant || !ring.rx) { ring.y = ring.ty; ring.rx = ring.trx; }
     nextAt = clock + HOLD;
-    pips.querySelectorAll("button").forEach((el, i) => {
-      el.classList.toggle("on", i === idx);
-      if (i === idx) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current");
-    });
   }
 
   // ── motion ──
@@ -262,8 +262,6 @@
         paint[i] = `rgb(${r[i] | 0},${gn[i] | 0},${b[i] | 0})`;
       }
     }
-    const k = Math.min(1, .045 * f);      // the platform glides to the next shape's footing as its dots arrive
-    ring.y += (ring.ty - ring.y) * k; ring.rx += (ring.trx - ring.rx) * k;
   }
 
   /** A flat glass platform: a softly lit surface, a faint back edge and a bright front lip that slowly breathes. */
@@ -298,14 +296,15 @@
     ctx.clearRect(0, 0, W, H);
     if (RING) drawRing();
     ctx.save();
-    ctx.beginPath(); ctx.rect(0, 0, W, H - FOOT); ctx.clip();   // the strip with the small dots stays clear
     ctx.lineCap = "round";
     for (let i = 0; i < n; i++) {
       if (al[i] < .02) continue;
       ctx.globalAlpha = al[i];
-      if (vx[i] * vx[i] + vy[i] * vy[i] > 2.2) {      // fast dots leave a short streak
+      const v2 = vx[i] * vx[i] + vy[i] * vy[i];
+      if (v2 > 2.2) {                                 // fast dots leave a short streak, never a long line
+        const tail = Math.min(1.4, 6 / Math.sqrt(v2));
         ctx.strokeStyle = paint[i]; ctx.lineWidth = size[i] * 2;
-        ctx.beginPath(); ctx.moveTo(x[i] - vx[i] * 1.4, y[i] - vy[i] * 1.4); ctx.lineTo(x[i], y[i]); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x[i] - vx[i] * tail, y[i] - vy[i] * tail); ctx.lineTo(x[i], y[i]); ctx.stroke();
       } else {
         ctx.fillStyle = paint[i];
         ctx.beginPath(); ctx.arc(x[i], y[i], size[i], 0, TAU); ctx.fill();
@@ -332,21 +331,14 @@
     last = 0; raf = requestAnimationFrame(frame);
   }
 
-  /** Jump to a shape. With reduced motion the picture is swapped with a fade instead of moving dots. */
-  function show(idx) {
-    if (!still) { morph(idx); nextAt = clock + HOLD * 2; return; }   // a shape someone picked stays longer
+  /** With reduced motion the picture is swapped with a fade instead of moving dots. */
+  function swap(idx) {
     canvas.style.opacity = "0";
     setTimeout(() => { morph(idx, true); step(0); draw(); canvas.style.opacity = "1"; }, 260);
   }
 
   function boot() {
     shapes = SHAPES.filter((s) => s.id !== "mark" || (logo.naturalWidth > 0));
-    shapes.forEach((s, i) => {
-      const el = document.createElement("button");
-      el.type = "button"; el.setAttribute("aria-label", s.name);
-      el.addEventListener("click", () => show(i));
-      pips.appendChild(el);
-    });
 
     let resizeTimer = 0;
     const fit = () => {
@@ -368,7 +360,7 @@
       ptr.on = true; ptr.x = e.clientX - box.left; ptr.y = e.clientY - box.top;
     });
     stage.addEventListener("pointerleave", () => { ptr.on = false; });
-    if (still) setInterval(() => { if (awake()) show((cur + 1) % shapes.length); }, 6500);
+    if (still) setInterval(() => { if (awake()) swap((cur + 1) % shapes.length); }, 6500);
   }
 
   if (LOGO_SRC) { logo.onload = logo.onerror = boot; logo.src = LOGO_SRC; } else boot();

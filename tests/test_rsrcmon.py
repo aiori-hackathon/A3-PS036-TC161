@@ -65,24 +65,82 @@ def test_memory_in_use_leaves_out_inactive_file_cache():
     assert agg["mem_anon_bytes_peak"] == 100
 
 
+def _kernel_text(*, busy: int, idle: int, uptime: float, usage: int | None) -> str:
+    """What one `cat` of rsrcmon.KERNEL_FILES prints (abridged)."""
+    cgroup = "" if usage is None else (f"usage_usec {usage}\nuser_usec 5\nsystem_usec 5\n"
+                                       "5000\nanon 1000\nfile 4000\ninactive_file 3000\n")
+    return (f"cpu  {busy} 0 0 {idle} 0 0 0 0 0 0\ncpu0 1 0 0 1 0 0 0 0 0 0\ncpu1 1 0 0 1 0 0 0 0 0 0\nintr 99 1 2\n"
+            f"{uptime:.2f} 8852.26\nMemTotal:        8000 kB\nMemFree:  10 kB\nMemAvailable:    6000 kB\n"
+            f"Name:\tcat\nCpus_allowed_list:\t0,2-3\n{cgroup}")
+
+
+def test_lab_sampler_reads_the_kernel_files():
+    row = rsrcmon.parse_kernel_files(_kernel_text(busy=100, idle=900, uptime=10.0, usage=1_000_000))
+    assert (row["host_cpu_busy"], row["host_cpu_total"], row["cpus_online"], row["cpus_allowed"]) == (100, 1000, 2, 3)
+    assert row["host_mem_total_bytes"] == 8000 * 1024 and row["host_mem_available_bytes"] == 6000 * 1024
+    assert row["cpu_total_usec"] == 1_000_000 and rsrcmon.memory_in_use(row) == (2000, "cgroup_working_set")
+    assert rsrcmon.parse_kernel_files("") is None                       # container not running
+    assert "cpu_total_usec" not in rsrcmon.parse_kernel_files(_kernel_text(busy=1, idle=1, uptime=1, usage=None))
+
+
 def test_lab_sampler_uses_cpu_time_between_polls():
-    rate = rsrcmon.DockerLabSampler._rate_since_last_poll
-    last: dict = {}
-    first = {"container": "eco-root", "cpu_total_usec": 1_000_000, "ts_mono_ns": 10_000_000_000,
-             "cpu_pct": 3.0, "wall_ms": 100.0, "cpus_allowed": 2}
-    rate(first, last)
-    assert first["window"] == "once" and first["cpu_pct"] == 3.0       # nothing to compare with yet
-    # 2 s later the container has used 1.5 s more CPU; the 0.1 s window happened to see it idle.
-    second = {"container": "eco-root", "cpu_total_usec": 2_500_000, "ts_mono_ns": 12_000_000_000,
-              "cpu_pct": 0.0, "wall_ms": 100.0, "cpus_allowed": 2}
-    rate(second, last)
-    assert second["window"] == "since_last_poll"
-    assert second["cpu_pct"] == 75.0 and second["cpu_pct_per_cpu"] == 37.5 and second["wall_ms"] == 2000.0
-    # A restarted container starts counting from zero again: keep the short window instead of a negative rate.
-    third = {"container": "eco-root", "cpu_total_usec": 40_000, "ts_mono_ns": 14_000_000_000,
-             "cpu_pct": 9.0, "wall_ms": 100.0, "cpus_allowed": 2}
-    rate(third, last)
-    assert third["window"] == "once" and third["cpu_pct"] == 9.0
+    poll = lambda **k: rsrcmon.parse_kernel_files(_kernel_text(**k))  # noqa: E731
+    first = poll(busy=100, idle=900, uptime=10.0, usage=1_000_000)
+    second = poll(busy=150, idle=1050, uptime=12.0, usage=2_500_000)
+    assert rsrcmon.DockerLabSampler._rate_since_last_poll(second, first)
+    assert second["wall_ms"] == 2000.0 and second["cpu_pct"] == 75.0 and second["host_cpu_pct"] == 25.0
+    # A restarted container counts from zero again: no CPU % for it on that row, but the host figure stays.
+    third = poll(busy=160, idle=1240, uptime=14.0, usage=40_000)
+    assert rsrcmon.DockerLabSampler._rate_since_last_poll(third, second)
+    assert "cpu_pct" not in third and third["host_cpu_pct"] == 5.0
+    assert not rsrcmon.DockerLabSampler._rate_since_last_poll(dict(third), third)
+
+
+def test_lab_sampler_summary_feeds_the_dashboard(tmp_path: Path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "dashboard"))
+    from live_lab import compare_hub
+
+    n = {"polls": 0}
+
+    def fake_once(self, container):
+        n["polls"] += 1
+        return rsrcmon.parse_kernel_files(
+            _kernel_text(busy=100 * n["polls"], idle=300 * n["polls"], uptime=n["polls"], usage=500_000 * n["polls"]))
+
+    monkeypatch.setattr(rsrcmon.DockerLabSampler, "_once", fake_once)
+    s = rsrcmon.DockerLabSampler(tmp_path / "rsrc_lab_50.jsonl", interval_s=0.01)
+    s.start()
+    import time
+    time.sleep(0.3)
+    (tmp_path / "rsrc_lab_50_summary.json").write_text(json.dumps(s.stop()), encoding="utf-8")
+    load = compare_hub.suite_load(tmp_path, 50)
+    assert load["host_cpu_mean"] == 25.0 and load["work_cpu_mean"] == 50.0 and load["host_cpus"] == 2
+    assert load["host_mem_peak"] == 2000 * 1024 and load["work_mem_peak"] == 2000
+    assert compare_hub.suite_load(tmp_path, 500) is None                 # a run from before this was recorded
+
+
+def test_offline_load_is_the_timed_stage_only(tmp_path: Path):
+    sys.path.insert(0, str(ROOT / "dashboard"))
+    from live_lab import compare_hub
+
+    assert compare_hub.offline_load(tmp_path) is None
+    host = {"host_cpu_pct": 8.0, "host_mem_total_bytes": 1000, "host_mem_available_bytes": 900, "wall_ms": 1000.0}
+    rows = [{"label": "sign_verify", "cpu_pct": 99.0, "cgroup_memory_current": 80, **host},
+            {"label": "report", "cpu_pct": 50.0, "cgroup_memory_current": 200, **host}]   # drawing charts, not crypto
+    (tmp_path / "rsrc_summary.json").write_text(json.dumps(rsrcmon.summarize(rows)), encoding="utf-8")
+    load = compare_hub.offline_load(tmp_path)
+    assert load["work_mem_peak"] == 80 and load["work_cpu_mean"] == 99.0 and load["host_mem_peak"] == 100
+
+
+def test_benchmark_process_can_import_the_sampler():
+    """Regression: the dashboard starts the suite with only dashboard/ on its path, so the sampler never ran."""
+    import os
+    import subprocess
+
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    cp = subprocess.run([sys.executable, "-c", "from live_lab import suite; print(suite.rsrcmon.__name__)"],
+                        cwd=ROOT / "dashboard", env=env, capture_output=True, text=True, timeout=120)
+    assert cp.stdout.strip() == "cipherops.rsrcmon", cp.stderr[-800:]
 
 
 def test_load_jsonl(tmp_path: Path):

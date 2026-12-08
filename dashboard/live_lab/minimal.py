@@ -1,6 +1,6 @@
 """Minimal mode (``CIPHEROPS_MINIMAL=1``): a read-mostly dashboard for evaluators on a shared, running node.
 
-Visitors can explore what has already been run (offline results, simulated-lab benchmarks, Compare, Learn) and send
+Visitors can explore what has already been run (offline results, DNS testbed benchmarks, Compare, Learn) and send
 DNS lookups to the running lab through a restricted dig terminal. They cannot change the lab: building or pulling
 images, signing zones, starting or stopping containers, switching the active algorithm, flushing the resolver,
 capturing packets, starting or cancelling benchmarks, and Reset are all refused here, in the code that performs them,

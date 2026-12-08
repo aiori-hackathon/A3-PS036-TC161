@@ -1,4 +1,4 @@
-"""Home: this node's prerequisites, the two ways of benchmarking, then the supporting pages."""
+"""Home: what the lab is for, then the pages in the order a newcomer needs them."""
 
 from __future__ import annotations
 
@@ -10,11 +10,15 @@ from live_lab import compare_hub, driver, images, minimal, offline_job
 from live_lab import suite as suite_mod
 from live_lab.ui import dock, hero
 from live_lab.ui.common import (
-    ROOT, TILES, _brand, _chip, _go, _sidebar_brand, readiness, track_steps,
+    ROOT, TILES, TRACKS, _brand, _chip, _go, _sidebar_brand, readiness, track_steps,
 )
 
-APP_NAME = "Cipherops · MTL DNSSEC Lab"
-APP_TAGLINE = "DNSSEC with Verisign MTL: signing, verification, size and cache."
+APP_NAME = "CipherOps · MTL DNSSEC Lab"
+APP_TAGLINE = ("Quantum-safe signatures make DNS answers too big for one packet. MTL shrinks them, and this lab "
+               "measures by how much.")
+
+# The order a newcomer needs them: why, see it work, measure it, the result.
+FLOW = ("learn", "simulated", "offline", "compare")
 
 HERO_ANIMATION = True  # dots that form the lab's ideas beside the title; False shows the plain logo and title
 CARD_DOCK = True  # tracks and pages as glass cards that react to the pointer; False shows the plain cards
@@ -52,10 +56,15 @@ def sidebar_home(h: driver.LabHandle, stt: dict) -> None:
                           width="stretch")
     if st.sidebar.button("Refresh", width="stretch", key="sb_refresh_home"):
         st.rerun()
+    if minimal.mode_allowed("reset"):
+        st.sidebar.button("Reset", on_click=_go, args=("reset",), key="open_reset", width="stretch",
+                          help=TILES["reset"]["pitch"])
 
 
 def _tile_chip(mode: str, stt: dict) -> tuple[str, str] | None:
     """(text, kind) for a card's status, or None when the card has no status."""
+    if mode == "learn":
+        return "Start here", "info"
     r = readiness(stt)
     if mode == "offline":
         if offline_job.is_running():
@@ -71,7 +80,7 @@ def _tile_chip(mode: str, stt: dict) -> tuple[str, str] | None:
             return "Needs images", "warn"
         return ("Lab up", "ok") if r["running"] else ("Ready", "ok")
     if mode == "compare":
-        has = bool(compare_hub.offline_catalogue(ROOT / "results")) or bool(driver.list_labs())
+        has = bool(compare_hub.offline_catalogue(ROOT / "results")) or any(s["complete"] for s in suite_mod.list_suites())
         return ("Has data", "info") if has else ("No data", "idle")
     return None
 
@@ -90,13 +99,18 @@ def _steps_line(track: str) -> str:
     return f'<div class="co-steps">{joined}</div>'
 
 
+def _step_names(mode: str) -> list[str]:
+    return [label for _key, label in track_steps(mode)] if mode in TRACKS else []
+
+
 def _track_card(mode: str, stt: dict) -> None:
     tile = TILES[mode]
     with st.container(border=True):
         with st.container(height=TRACK_TEXT_HEIGHT, border=False):
             st.markdown(f"### {tile['icon']} {tile['title']}  {_chip_html(mode, stt)}", unsafe_allow_html=True)
             st.caption(tile["pitch"])
-            st.markdown(_steps_line(mode), unsafe_allow_html=True)
+            if mode in TRACKS:
+                st.markdown(_steps_line(mode), unsafe_allow_html=True)
         st.button(f"{tile['cta']} →", key=f"open_{mode}", on_click=_go, args=(mode,), type="primary",
                   width="stretch")
 
@@ -129,20 +143,18 @@ def _header() -> None:
     title_col.markdown(title, unsafe_allow_html=True)
 
 
-def _dock(stt: dict, tiles: list[str]) -> None:
+def _dock(stt: dict, flow: list[str], adopt: bool) -> None:
     help_on = bool(st.session_state.get("show_help", True))
     dock.styles()
-    for col, mode in zip(st.columns(2), ("offline", "simulated")):
-        tile = TILES[mode]
-        with col:
-            dock.feature(mode, tile["icon"], tile["title"], _tile_chip(mode, stt),
-                         tile["pitch"] if help_on else None, [label for _key, label in track_steps(mode)],
-                         _go, (mode,))
-    for col, mode in zip(st.columns(len(tiles)) if tiles else (), tiles):
-        tile = TILES[mode]
-        with col:
-            dock.tile(mode, tile["icon"], tile["title"], _tile_chip(mode, stt), tile["pitch"] if help_on else None,
-                      _go, (mode,), warn=mode == "reset")
+    with st.container(key="co_ring"):
+        for i in range(0, len(flow), 2):
+            for col, mode in zip(st.columns(2), flow[i:i + 2]):
+                tile = TILES[mode]
+                with col:
+                    dock.feature(mode, tile["title"], _tile_chip(mode, stt),
+                                 tile["pitch"] if help_on else None, _step_names(mode), _go, (mode,))
+        if adopt:  # the styles place it over the point where the four cards meet
+            dock.circle("adopt", TILES["adopt"]["title"], _go, ("adopt",))
 
 
 def home_page(h: driver.LabHandle, stt: dict) -> None:
@@ -150,15 +162,14 @@ def home_page(h: driver.LabHandle, stt: dict) -> None:
     if stt.get("error"):
         st.error(f"Could not read lab status: {stt['error']}")
 
-    tiles = [m for m in ("compare", "adopt", "learn", "reset") if minimal.mode_allowed(m)]
+    flow = [m for m in FLOW if minimal.mode_allowed(m)]
+    adopt = minimal.mode_allowed("adopt")
     if CARD_DOCK:
-        _dock(stt, tiles)
+        _dock(stt, flow, adopt)
         return
-    left, right = st.columns(2)
-    with left:
-        _track_card("offline", stt)
-    with right:
-        _track_card("simulated", stt)
-    for col, mode in zip(st.columns(len(tiles) or 1), tiles):
-        with col:
-            _tile_card(mode, stt)
+    for i in range(0, len(flow), 2):
+        for col, mode in zip(st.columns(2), flow[i:i + 2]):
+            with col:
+                _track_card(mode, stt)
+    if adopt:
+        _tile_card("adopt", stt)

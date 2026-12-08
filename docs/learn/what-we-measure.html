@@ -139,7 +139,7 @@ svg.instant *{transition:none!important}
   <header>
     <div class="eyebrow">CipherOps · explainer</div>
     <h1>What we measure, and why it takes two modes</h1>
-    <p class="lede">The four numbers PS-036 asks for, who pays for each, how the offline harness and the simulated lab measure them, what each mode cannot tell you, and which claims the results actually support.</p>
+    <p class="lede">The four numbers PS-036 asks for, who pays for each, how the offline harness and the DNS testbed measure them, what each mode cannot tell you, and which claims the results actually support.</p>
   </header>
 
   <nav class="scenes" id="scenes" aria-label="Scenes"></nav>
@@ -167,7 +167,7 @@ svg.instant *{transition:none!important}
   <div class="foot">
     <div>This page explains the method; it contains no benchmark results. The measured numbers are in each run's <code>report.html</code> and in the dashboard's Compare tile, labelled measured, estimated or analytical.</div>
     <div>Sizes are approximate: one signed A answer ≈ 113 bytes of DNS plus the signature. MTL sizes are the maximum-size formulas of draft-harvey-cfrg-mtl-mode for a 10,005-RRset zone (condensed ≤ 284 B, full signature ≈ 8.7 KB). "About 0.6 s per SLH-DSA signature on one core" is the methodology's stated figure.</div>
-    <div>Stacks: the offline harness uses the <code>latest</code> profile (FIPS 205 SLH-DSA, liboqs 0.16); the simulated lab uses <code>draft06</code> (SPHINCS+-SHA2-128s-simple, liboqs 0.14, same sizes). Details: <code>docs/methodology.md</code> and <code>docs/scope-and-limits.md</code>.</div>
+    <div>Stacks: the offline harness uses the <code>latest</code> profile (FIPS 205 SLH-DSA, liboqs 0.16); the DNS testbed uses <code>draft06</code> (SPHINCS+-SHA2-128s-simple, liboqs 0.14, same sizes). Details: <code>docs/methodology.md</code> and <code>docs/scope-and-limits.md</code>.</div>
   </div>
 </div>
 
@@ -330,12 +330,12 @@ function offlineStage(){
     ],'bad',26);
 }
 
-/* ---------- scene 4: simulated lab ---------- */
+/* ---------- scene 4: DNS testbed ---------- */
 const L = {cli:[100,250], res:[330,250], root:[640,110], tld:[640,250], leaf:[640,390]};
 function labStage(){
   return DEFS +
     `<rect class="box" x="16" y="44" width="928" height="436" rx="14"/>`+
-    `<text class="boxlabel" x="32" y="66">SIMULATED LAB · internal Docker network · no Internet · draft06 stack · CPUs shared</text>`+
+    `<text class="boxlabel" x="32" y="66">DNS TESTBED · internal Docker network · no Internet · draft06 stack · CPUs shared</text>`+
     `<line class="link" x1="${L.cli[0]}" y1="250" x2="${L.res[0]}" y2="250"/>`+
     `<line class="link" x1="${L.res[0]}" y1="250" x2="${L.root[0]}" y2="${L.root[1]}"/>`+
     `<line class="link" x1="${L.res[0]}" y1="250" x2="${L.tld[0]}" y2="${L.tld[1]}"/>`+
@@ -359,14 +359,14 @@ function labStage(){
       ['bytes per hop (pcap)',''],['truncations, TCP retries',''],['latency p50 / p95',''],['cold vs warm passes',''],
       ['Unbound cache counters',''],['AD, or SERVFAIL:','b'],['a failed pass is invalid',''],['and shows no numbers',''],
     ],'acc',22)+
-    panel('lim',96,86,768,null,'What the simulated lab cannot tell you',[
+    panel('lim',96,86,768,null,'What the DNS testbed cannot tell you',[
       ['✗  Containers share all CPUs and are not pinned. Its milliseconds are indicative, never absolute.','t-bad'],
       ['✗  It runs draft06: the pre-standard SPHINCS+ form (same sizes). On the FIPS 205 stack this','t-bad'],
       ['    Unbound answers SERVFAIL for plain SLH-DSA, so the MTL vs plain comparison cannot run there.',''],
       ['✗  The network is emulated: no Internet path, no middlebox dropping fragments, no anycast.','t-bad'],
       ['✗  One resolver (Unbound) and one small synthetic hierarchy. Other resolvers may behave differently.','t-bad'],
       ['✗  Its signing times are extrapolated from sample zones, and labelled as estimates.','t-bad'],
-      ['“Simulated” undersells it: the software is real. Only the network and the zones are synthetic.','muted'],
+      ['A testbed, not a simulation: the software is real. Only the network and the zones are synthetic.','muted'],
     ],'bad',26);
 }
 
@@ -377,7 +377,7 @@ function bothStage(){
     lines(42,120,['1 pinned core, no network','identical input for every','algorithm, seeded order','noise floor measured (A/A)'],'cl',20)+
     `<text id="stL" class="mono t-acc" x="42" y="254">latest · FIPS 205 · liboqs 0.16</text></g>`;
   const cardR = `<g id="cr" class="card grp"><rect class="c" x="646" y="40" width="290" height="236" rx="12"/>`+
-    `<text class="ct" x="664" y="70">Simulated lab</text><text class="cw" x="664" y="92">REALISM</text>`+
+    `<text class="ct" x="664" y="70">DNS testbed</text><text class="cw" x="664" y="92">REALISM</text>`+
     lines(664,120,['real signer, servers and','validating resolver','real packets on every hop','cold and warm caches'],'cl',20)+
     `<text id="stR" class="mono t-acc" x="664" y="254">draft06 · SPHINCS+ · liboqs 0.14</text></g>`;
   return DEFS + cardL + cardR +
@@ -413,8 +413,8 @@ function bothStage(){
     panel('e5',24,300,912,176,'Which mode answers which question',[
       ['What does the cryptography cost per algorithm and zone size?  →  offline harness',''],
       ['How big is every answer, and how many fit 1,232 B?  →  offline, checked by NSD and pcaps',''],
-      ['Does a real validating resolver accept it, end to end?  →  simulated lab',''],
-      ['What does a resolver really send, cold and warm, per tier?  →  simulated lab',''],
+      ['Does a real validating resolver accept it, end to end?  →  DNS testbed',''],
+      ['What does a resolver really send, cold and warm, per tier?  →  DNS testbed',''],
       ['What does MTL cost when the zone keeps changing?  →  offline (Zone updates)',''],
     ],'acc',24);
 }
@@ -440,7 +440,7 @@ function verdictStage(){
   s += `<g id="quote" class="fx"><line x1="34" y1="414" x2="926" y2="414" style="stroke:var(--line)"/>`+
        `<text class="b" x="34" y="446">Quote every number with:</text>`+
        chip('k1',270,441,'run id','acc',false)+chip('k2',385,441,'stack profile','acc',false)+
-       chip('k3',555,441,'offline or simulated','acc',false)+chip('k4',800,441,'measured · estimated · analytical','acc',false)+`</g>`;
+       chip('k3',555,441,'offline or testbed','acc',false)+chip('k4',800,441,'measured · estimated · analytical','acc',false)+`</g>`;
   return s;
 }
 
@@ -499,7 +499,7 @@ const scenes = [
     m:'docs/methodology.md §11 · docs/scope-and-limits.md',
     run: async c => { focus(c,['n1','n2','n3','n4','n5','n6','n7','n8'],[],false); c.cls('row1','dim'); c.cls('row2','dim'); c.show('fit1',false); c.show('fit2',false); c.show('lim'); } },
 ]},
-{ id:'lab', name:'Simulated lab', build:labStage, steps:[
+{ id:'lab', name:'DNS testbed', build:labStage, steps:[
   { h:'A real hierarchy, running real software', p:'A root, a TLD and leaf zones, each served by NSD, signed bottom-up with Verisign’s MTL-mode ldns, behind a validating Unbound that trusts only the root. Delays and loss come from netem on an internal Docker network; nothing leaves the machine.',
     m:'ldns → NSD (root · TLD · leaf) ← Unbound (validating) ← stub client · tcpdump on every hop',
     run: async c => { c.show('signed'); c.cls('res','hl'); } },

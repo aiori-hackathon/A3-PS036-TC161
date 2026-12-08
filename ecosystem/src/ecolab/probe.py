@@ -20,6 +20,7 @@ import dns.rdatatype
 from .config import UNBOUND_IP
 
 MTL_FULL = 65050
+MTL_ALGS = (130, 112, 118)        # SLH-DSA-MTL; the ietf127 stack's numbers for SLH-DSA-MTL and ML-DSA-44-MTL
 
 
 def _recv_exact(s: socket.socket, n: int) -> bytes:
@@ -40,8 +41,8 @@ def _rrsig_summary(msg: dns.message.Message) -> list[dict]:
                 continue
             for rd in rrset:
                 kind = ""
-                if rd.algorithm == 130 and rd.signature:
-                    kind = {0: "condensed", 1: "FULL"}.get(rd.signature[0], "unknown")
+                if rd.algorithm in MTL_ALGS and rd.signature:
+                    kind = {0: "condensed", 1: "FULL", 2: "condensed"}.get(rd.signature[0], "unknown")
                 out.append({
                     "section": sec_name,
                     "covers": dns.rdatatype.to_text(rd.type_covered),

@@ -1,4 +1,4 @@
-"""Simulated lab, Benchmark step: the zone-size suite on the Verisign stack (plan, progress, settings, results)."""
+"""DNS testbed, Benchmark step: the zone-size suite on the Verisign stack (plan, progress, settings, results)."""
 
 from __future__ import annotations
 
@@ -10,12 +10,12 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from live_lab import compare, driver, image_job, minimal, offline_job
+from live_lab import compare, compare_hub, driver, image_job, minimal, offline_job
 from live_lab import glossary as gl
 from live_lab import suite as suite_mod
 from live_lab.ui.common import (
     EDITABLE_PROFILES, PROFILE_FIELDS, SUITES_DIR, _go, _hint, _profiles, _restore_workload, _store,
-    _warn_unvalidated, _workload, _workload_is_default, activity, cfg, readiness, sb,
+    _warn_unvalidated, _workload, _workload_is_default, activity, box, cfg, load_strip, readiness, sb,
 )
 
 SUITE_SIZE_CHOICES = [20, 50, 500, 5000]
@@ -150,7 +150,7 @@ def _suite_params() -> dict:
 def _bench_plan() -> None:
     p = _suite_params()
     label = driver.sanitize_label(cfg("run_label", ""))[:30]
-    with st.container(border=True):
+    with box("sim_plan"):
         st.markdown("**Planned benchmark**")
         a = st.columns(5)
         a[0].metric(gl.label("zone_size") + "s", len(p["sizes"]), help=gl.tip("zone_size"))
@@ -205,7 +205,7 @@ def _suite_progress(suite_id: str) -> None:
     total = max(1, int(s.get("total", 1)))
     done = int(s.get("done", 0))
     elapsed = time.time() - float(s.get("started") or time.time())
-    with st.container(border=True):
+    with box("sim_running"):
         st.markdown(f"**Benchmark running** · {suite_id}")
         st.progress(min(done / total, 1.0), text=f"{done} of {total} steps · {s.get('step', '')}")
         st.caption(f"Elapsed {driver.format_duration(elapsed).lstrip('~')}. You can leave this page; the benchmark "
@@ -364,6 +364,8 @@ def benchmark_results(h: driver.LabHandle) -> None:
                              column_config=gl.column_config(shown.columns, {"Runs": gl.tip("runs")}))
                 for note in compare.lookup_problems(summary):
                     st.warning(note)
+                load_strip(compare_hub.suite_load(by[pick]["path"], n), "resolver",
+                           str((s.get("provenance") or {}).get("cpu_model") or ""))
                 _bench_charts(summary)
     report_html = by[pick]["path"] / "report.html"
     report_md = by[pick]["path"] / "report.md"

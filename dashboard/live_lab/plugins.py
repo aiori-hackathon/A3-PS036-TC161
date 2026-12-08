@@ -15,7 +15,7 @@ from live_lab import driver, images
 from live_lab import minimal as _minimal
 
 STACKS_DIR = driver.ECO / "stacks"
-SHIPPED_STACKS = frozenset({"draft06", "latest"})
+SHIPPED_STACKS = frozenset({"draft06", "latest", "ietf127"})
 _STACK_RE = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
 _COMMIT_RE = re.compile(r"^[0-9a-f]{7,40}$")
 _HTTPS_GIT = re.compile(r"^https://[^\s]+\.git$", re.I)
@@ -62,7 +62,7 @@ def read_pins(stack: str) -> dict[str, str]:
 
 
 def list_stacks() -> list[dict]:
-    """Every stack profile on disk, with image readiness for the simulated lab."""
+    """Every stack profile on disk, with image readiness for the DNS testbed."""
     rows = []
     for path in sorted(STACKS_DIR.glob("*.env")):
         pins = read_pins(path.stem)
@@ -116,6 +116,7 @@ def write_stack_env(
     algorithms: list[str] | None = None,
     draft: str = "",
     notes: str = "",
+    sigtag: bool = False,
     overwrite: bool = False,
 ) -> Path:
     """Create or replace ``ecosystem/stacks/<stack>.env``. Does not build images."""
@@ -160,6 +161,8 @@ def write_stack_env(
         f"UNBOUND_REPO={merged['UNBOUND_REPO']}",
         f"UNBOUND_COMMIT={merged['UNBOUND_COMMIT']}",
     ]
+    if sigtag:
+        lines.append("RESOLVER_SIGTAG=yes")       # read by ecolab.topology
     if draft.strip():
         lines.append(f"ADOPT_DRAFT={draft.strip()}")
     if notes.strip():

@@ -57,6 +57,19 @@ def is_running(h: driver.LabHandle) -> bool:
     return status(h).get("state") in ACTIVE_STATES
 
 
+def needs_reload(h: driver.LabHandle) -> bool:
+    """The zones were signed again while the lab was up, so its servers still answer with the old ones."""
+    return bool(jb.read_json(job_dir(h) / "status.json").get("reload"))
+
+
+def reloaded(h: driver.LabHandle) -> None:
+    """The lab's servers were (re)started or stopped after the signing."""
+    st = jb.read_json(job_dir(h) / "status.json")
+    if st.get("reload"):
+        st["reload"] = False
+        jb.write_status(job_dir(h), st)
+
+
 def events(h: driver.LabHandle) -> list[dict]:
     out: list[dict] = []
     try:
@@ -161,7 +174,7 @@ def run(params: dict, *, popen=subprocess.Popen) -> int:
             sess = driver.load_session(h)
             sess.update(prepare_wall_s=wall, show_prepare_metrics=True, prepare_summary=summary)
             driver.save_session(h, sess)
-            st.update(state="done", summary=summary)
+            st.update(state="done", summary=summary, reload=driver.is_up(h))
         except Exception as e:  # noqa: BLE001
             st.update(state="failed", error=f"Signed, but the summary failed: {e}")
     else:

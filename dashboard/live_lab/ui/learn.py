@@ -9,11 +9,11 @@ from live_lab.ui.common import ROOT, _go, _hint, _page_header, _sidebar_brand, c
 
 LEARN_DIR = ROOT / "docs" / "learn"
 LEARN_PAGES = {
-    "why": ("Why DNSSEC needs MTL", "why-dnssec-needs-mtl.html", 1180,
-            "Six short animated scenes, from a poisoned cache to the packet-size problem. Click inside the animation "
+    "why": ("Post-quantum DNSSEC: why it is hard, and how MTL can help", "why-dnssec-needs-mtl.html", 1180,
+            "Seven short animated scenes, from a poisoned cache to where the IETF drafts stand. Click inside the animation "
             "first, then use → and ← to step and space to play."),
     "measure": ("What we measure, and why two modes", "what-we-measure.html", 1300,
-                "The four PS-036 measurements and who pays for each, how the offline harness and the simulated lab "
+                "The four PS-036 measurements and who pays for each, how the offline harness and the DNS testbed "
                 "measure them, what each mode cannot tell you, and which claims the results support."),
     "ops": ("Operator walkthrough", "mtl-dnssec-ops-walkthrough.html", 1500,
             "What a DNS operator does, step by step, for SLH-DSA and for SLH-DSA with MTL: bring up a signed zone, then "
@@ -21,9 +21,20 @@ LEARN_PAGES = {
 }
 
 
+# The walkthroughs follow the computer's light or dark setting; inside the dashboard they are always the same soft dark.
+_LEARN_DARK = """<style>
+:root:root:root:root{color-scheme:dark;--bg:#151515;--surface:#1d1d1d;--ink:#c6c6c6;--muted:#a0a0a0;--line:#383838;--node:#262626;
+  --accent:#8fa3cc;--on-accent:#151515;--accent-soft:#272b33;--good:#7fbf9f;--good-soft:#1f3029;--ok:#7fbf9f;
+  --bad:#d98880;--bad-soft:#352322;--warn:#cdb57c;--warn-soft:#352e1c;--quantum:#ac9bd0;--q-soft:#2a2634;
+  --heavy:#d09a6c;--heavy-soft:#33281e;--mtl:#7fb9c0;--mtl-soft:#1e2e30;
+  --code-bg:#121212;--code-ink:#c6c6c6;--code-dim:#909090}
+html,body{background:var(--bg)}
+</style>"""
+
+
 @st.cache_data(show_spinner=False)
 def _learn_html(name: str, mtime: float) -> str:
-    return (LEARN_DIR / name).read_text(encoding="utf-8")
+    return (LEARN_DIR / name).read_text(encoding="utf-8") + _LEARN_DARK
 
 
 def sidebar_learn(h: driver.LabHandle, stt: dict) -> None:
@@ -46,9 +57,8 @@ def learn_page(h: driver.LabHandle, stt: dict) -> None:
     if not page.is_file():
         st.info(f"The walkthrough is missing from this checkout (`docs/learn/{name}`).")
         return
-    import streamlit.components.v1 as components
     st.markdown(f"**{title}**")
-    components.html(_learn_html(name, page.stat().st_mtime), height=height, scrolling=True)
+    st.iframe(_learn_html(name, page.stat().st_mtime), height=height, alt=title)
     st.caption("A teaching aid, not a measurement: its sizes are illustrative or the draft's maximum-size formulas. "
-               "The measured results are in the Offline benchmark and Simulated lab tracks, in Compare and in each run's report.")
+               "The measured results are in the Offline benchmark and DNS testbed tracks, in Compare and in each run's report.")
     st.button("Back to Home", on_click=_go, args=("home",), key="learn_home")

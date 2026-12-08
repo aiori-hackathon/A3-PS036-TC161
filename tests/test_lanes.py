@@ -86,3 +86,47 @@ def test_list_lanes_includes_image_fields():
     rows = lanes.list_lanes()
     assert rows
     assert "images_ok" in rows[0] and "missing" in rows[0]
+
+
+def test_newest_verisign_stack_tells_servers_which_ladders_it_has(monkeypatch):
+    from ecolab import config
+    from live_lab import driver, plugins
+
+    lab = config.load("configs/smoke-kskzsk.yaml")
+    assert lab.cfg["hierarchy"]["key_scheme"] == "ksk-zsk"
+    for stack, on in (("ietf127", True), ("latest", False), ("draft06", False)):
+        monkeypatch.setenv("ECO_STACK", stack)
+        # the older Unbound versions do not know the setting and would refuse to start
+        assert ("enable-edns-sigtag-mtl: yes" in topology.unbound_conf(lab, {"trust_anchor": []}, 1232)) is on
+    assert not driver.unvalidated_scenarios("ietf127", ["slh-dsa"]) and "ietf127" in plugins.SHIPPED_STACKS
+    assert not next(r for r in lanes.list_lanes() if r["stack"] == "ietf127").get("custom")
+
+
+def test_signer_uses_the_spelling_the_installed_ldns_knows(monkeypatch):
+    from ecolab import sign
+
+    for known in ("SLH_DSA_SHA2_128s", "SLH_DSA_PURE_SHA2_128S"):      # liboqs 0.14 and 0.16, whatever the stack is called
+        monkeypatch.setattr(sign, "_ldns_algorithms", lambda known=known: frozenset({"ED25519", known}))
+        assert sign.ldns_name("SLH-DSA-SHA2-128s") == known
+        assert sign.ldns_name("ED25519") == "ED25519"
+
+
+def test_listing_ladders_is_not_shown_as_asking_for_a_full_signature():
+    import dns.edns
+    import dns.flags
+    import dns.message
+
+    from live_lab import decode
+
+    def packet(sport: int, wire: bytes) -> bytes:
+        udp = sport.to_bytes(2, "big") + b"\x005" + (len(wire) + 8).to_bytes(2, "big") + b"\x00\x00" + wire
+        return b"\x45" + bytes(8) + b"\x11" + bytes(10) + udp
+
+    q = dns.message.make_query("a.test.", "A", use_edns=0, options=[dns.edns.GenericOption(decode.MTL_FULL, b"")])
+    plain = dns.message.make_response(dns.message.make_query("a.test.", "A", use_edns=0))
+    echo = dns.message.make_response(q)
+    echo.use_edns(0, options=[dns.edns.GenericOption(decode.MTL_FULL, b"")])
+    asked = (0.0, packet(40000, q.to_wire()))
+    assert not decode._lists_ladders([asked, (0.1, packet(53, plain.to_wire()))])
+    assert decode._lists_ladders([asked, (0.1, packet(53, echo.to_wire()))])
+    assert decode._describe(q.to_wire())["mtl_full"] and not decode._describe(q.to_wire(), False)["mtl_full"]

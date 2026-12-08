@@ -9,9 +9,9 @@ Architecture
 * **Offline harness**: one sampler process writing JSONL beside the run, labels via stdin
   (``LABEL phase`` / ``QUIT``) aligned with runner stages. A label change closes the running
   interval, so every row belongs to one stage.
-* **Simulated lab**: host polls ``docker exec <ctr> rsrcsamp --once --cgroup auto`` so
-  Windows Docker Desktop still measures the Linux VM's containers. CPU % is computed from the
-  cumulative CPU time between two polls, so nothing between polls is missed.
+* **Simulated lab**: the host polls ``docker exec <ctr> cat`` over the same kernel files, so it works with
+  every lab image (published ones have no ``rsrcsamp``) and on Windows Docker Desktop. CPU % is computed
+  from the cumulative counters between two polls, so nothing between polls is missed.
 * **Host**: every sample also records machine CPU busy % (``/proc/stat``) and MemAvailable
   (``/proc/meminfo``) — capacity evidence for a continuously hosted deployment. On Docker
   Desktop this is the WSL2 VM; on a Linux testbed it is the hardware.
@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -33,8 +34,8 @@ from pathlib import Path
 SAMPLER = os.environ.get("CIPHEROPS_RSRCSAMP", "/work/harness/rsrcsamp")
 DEFAULT_INTERVAL_MS = int(os.environ.get("CIPHEROPS_RSRC_INTERVAL_MS", "1000"))
 
-# Fixed Compose names used by the eco lab (see ecolab.topology).
-LAB_CONTAINERS = ("eco-root", "eco-unbound", "eco-client", "eco-tld-test", "eco-sld1", "eco-sld2")
+# Fixed Compose names of the benchmark's lab (one TLD, one leaf server: suite.bench_shape, ecolab.topology).
+LAB_CONTAINERS = ("eco-client", "eco-unbound", "eco-root", "eco-tld-test", "eco-sld1")
 
 
 def find_sampler() -> str | None:
@@ -229,8 +230,43 @@ class ResourceMonitor:
         return self.summary()
 
 
+# Everything one poll reads, in one `cat`: no shell and no helper binary, so it works with every lab image.
+KERNEL_FILES = ("/proc/stat", "/proc/uptime", "/proc/meminfo", "/proc/self/status", "/sys/fs/cgroup/cpu.stat",
+                "/sys/fs/cgroup/memory.current", "/sys/fs/cgroup/memory.stat")
+HOST_SOURCE = "eco-client"   # every container sees the same host counters; this one is never restarted mid-run
+
+
+def parse_kernel_files(text: str) -> dict | None:
+    """One poll's counters from the concatenated ``KERNEL_FILES``. None when the host counters are missing."""
+    row: dict = {"source": "cgroup_v2", "cpus_online": 0}
+    for line in text.splitlines():
+        key, *rest = line.split() or [""]
+        if key == "cpu" and len(rest) >= 8:
+            # user nice system idle iowait irq softirq steal (guest time is already part of user)
+            v = [int(x) for x in rest[:8]]
+            row["host_cpu_total"] = sum(v)
+            row["host_cpu_busy"] = sum(v) - v[3] - v[4]
+        elif re.fullmatch(r"cpu\d+", key):
+            row["cpus_online"] += 1
+        elif re.fullmatch(r"\d+\.\d+", key) and len(rest) == 1:
+            row["ts_mono_ns"] = int(float(key) * 1e9)
+        elif key == "MemTotal:":
+            row["host_mem_total_bytes"] = int(rest[0]) * 1024
+        elif key == "MemAvailable:":
+            row["host_mem_available_bytes"] = int(rest[0]) * 1024
+        elif key == "Cpus_allowed_list:":
+            row["cpus_allowed"] = sum(int(p.split("-")[-1]) - int(p.split("-")[0]) + 1 for p in rest[0].split(","))
+        elif key == "usage_usec":
+            row["cpu_total_usec"] = int(rest[0])
+        elif key.isdigit() and not rest:
+            row["cgroup_memory_current"] = int(key)
+        elif key in ("anon", "inactive_file"):
+            row[f"cgroup_memory_{key}"] = int(rest[0])
+    return row if "host_cpu_total" in row and "ts_mono_ns" in row else None
+
+
 class DockerLabSampler:
-    """Poll eco-* containers with ``rsrcsamp --once --cgroup auto`` (kernel cgroup v2)."""
+    """Poll the eco-* containers' cgroup v2 counters, and the host's, with ``docker exec <ctr> cat``."""
 
     def __init__(self, out_path: Path, *, interval_s: float = 2.0, containers: tuple[str, ...] = LAB_CONTAINERS):
         self.out_path = Path(out_path)
@@ -239,7 +275,6 @@ class DockerLabSampler:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.label = "lab"
-        self.binary_in_ctr = "/usr/local/bin/rsrcsamp"
 
     def start(self, label: str = "lab") -> None:
         self.label = label
@@ -262,61 +297,50 @@ class DockerLabSampler:
         # One summary per container: adding CPU % or memory across different containers has no meaning per row.
         return {
             "n_samples": len(samples),
-            "mode": "docker_exec_once",
+            "mode": "docker_exec_cat",
             "out": str(self.out_path),
+            "host_source": HOST_SOURCE,
             "by_container": {name: summarize(rows) for name, rows in by.items()},
         }
 
     def _loop(self) -> None:
-        last: dict[str, tuple[int, int]] = {}   # container -> (cumulative CPU usec, kernel clock ns) at its last poll
+        last: dict[str, dict] = {}   # container -> its previous poll
         while not self._stop.is_set():
             for name in self.containers:
                 row = self._once(name)
                 if row:
-                    row["label"] = self.label
-                    row["container"] = name
-                    self._rate_since_last_poll(row, last)
-                    with self.out_path.open("a", encoding="utf-8") as f:
-                        f.write(json.dumps(row) + "\n")
+                    row.update(label=self.label, container=name)
+                    prev, last[name] = last.get(name), dict(row)
+                    if prev and self._rate_since_last_poll(row, prev):
+                        with self.out_path.open("a", encoding="utf-8") as f:
+                            f.write(json.dumps(row) + "\n")
             self._stop.wait(self.interval_s)
 
     @staticmethod
-    def _rate_since_last_poll(row: dict, last: dict[str, tuple[int, int]]) -> None:
-        """Replace the row's CPU % by the exact average since this container's previous poll.
+    def _rate_since_last_poll(row: dict, prev: dict) -> bool:
+        """Add CPU % averaged over the whole gap since ``prev``, so nothing between two polls is missed.
 
-        ``--once`` measures over a 0.1 s window, which would miss whatever happens between polls. The row also
-        carries the container's cumulative CPU time and the kernel clock, so the difference between two polls gives
-        the CPU used over the whole gap. The first poll, and a poll after a container restart, keep the short window.
+        A restarted container counts from zero again: its own CPU % is left out of that one row, while the host's,
+        which does not restart, is kept. False when no time has passed.
         """
-        total, ts = _field(row, "cpu_total_usec"), _field(row, "ts_mono_ns")
-        if total is None or ts is None:
-            return
-        prev = last.get(row["container"])
-        last[row["container"]] = (total, ts)
-        if prev is None or total < prev[0] or ts <= prev[1]:
-            row["window"] = "once"
-            return
-        wall_s = (ts - prev[1]) / 1e9
-        row["cpu_pct"] = round(100.0 * (total - prev[0]) / 1e6 / wall_s, 4)
-        row["cpu_pct_per_cpu"] = round(row["cpu_pct"] / max(int(row.get("cpus_allowed") or 1), 1), 4)
+        wall_s = (row["ts_mono_ns"] - prev["ts_mono_ns"]) / 1e9
+        ticks = row["host_cpu_total"] - prev["host_cpu_total"]
+        if wall_s <= 0 or ticks <= 0:
+            return False
         row["wall_ms"] = round(wall_s * 1000.0, 3)
-        row["window"] = "since_last_poll"
+        row["host_cpu_pct"] = round(100.0 * max(row["host_cpu_busy"] - prev["host_cpu_busy"], 0) / ticks, 4)
+        used, before = row.get("cpu_total_usec"), prev.get("cpu_total_usec")
+        if used is not None and before is not None and used >= before:
+            row["cpu_pct"] = round(100.0 * (used - before) / 1e6 / wall_s, 4)
+        return True
 
     def _once(self, container: str) -> dict | None:
-        cmd = [
-            "docker", "exec", container, self.binary_in_ctr,
-            "--once", "--cgroup", "auto", "--label", self.label,
-        ]
         try:
-            cp = subprocess.run(cmd, capture_output=True, text=True, timeout=8)
-        except (OSError, subprocess.SubprocessError):
-            return None
-        if cp.returncode != 0 or not cp.stdout.strip():
-            return None
-        line = cp.stdout.strip().splitlines()[-1]
-        try:
-            return json.loads(line)
-        except json.JSONDecodeError:
+            # `cat` exits 1 when one file is missing (cgroup v1) but still prints the others, so parse regardless.
+            cp = subprocess.run(["docker", "exec", container, "cat", *KERNEL_FILES], capture_output=True, text=True,
+                                timeout=8, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            return parse_kernel_files(cp.stdout)
+        except (OSError, ValueError, IndexError, subprocess.SubprocessError):
             return None
 
 

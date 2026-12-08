@@ -57,7 +57,7 @@ MODES = {
     "simulated": ("nsd", "unbound", "tools"),
     "all": ("bench", "nsd", "unbound", "tools"),
 }
-MODE_TITLE = {"offline": "Offline benchmark", "simulated": "Simulated lab", "all": "Both"}
+MODE_TITLE = {"offline": "Offline benchmark", "simulated": "DNS testbed", "all": "Both"}
 # The stack-profile keys each image is built from.
 ROLE_PINS = {
     "bench": ("OPENSSL_TAG", "LIBOQS_TAG", "MTL_COMMIT"),
@@ -157,15 +157,18 @@ def _label_name(key: str) -> str:
     return "io.cipherops." + key.lower().replace("_", "-")
 
 
-def _docker_inspect(image_ref: str) -> dict | None:
-    cp = subprocess.run(["docker", "image", "inspect", "--format", "{{json .}}", image_ref],
-                        capture_output=True, text=True, timeout=30)
-    if cp.returncode != 0:
-        return None
-    try:
-        return json.loads(cp.stdout)
-    except json.JSONDecodeError:
-        return None
+def inspect_all(refs: list[str]) -> dict[str, dict]:
+    """``docker image inspect`` of every image that is here, by name. One command for all: starting docker is the slow part."""
+    cp = subprocess.run(["docker", "image", "inspect", "--format", "{{json .}}", *refs],
+                        capture_output=True, text=True, encoding="utf-8", timeout=30)  # exit code 1 only says some are missing
+    found = {}
+    for line in cp.stdout.splitlines():
+        try:
+            info = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        found.update({r: info for r in refs if r in (info.get("RepoTags") or ())})
+    return found
 
 
 def check(role: str, stack: str, info: dict | None, pins: dict[str, str]) -> ImageStatus:
@@ -205,9 +208,12 @@ def check(role: str, stack: str, info: dict | None, pins: dict[str, str]) -> Ima
     return st
 
 
-def status(stack: str, mode: str = "all", *, inspect=_docker_inspect) -> list[ImageStatus]:
+def status(stack: str, mode: str = "all", *, inspect=None) -> list[ImageStatus]:
     pins = read_pins(stack)
-    return [check(role, stack, inspect(ref(role, stack)), pins) for role in roles_for(mode, stack)]
+    roles = roles_for(mode, stack)
+    if inspect is None:
+        inspect = inspect_all([ref(r, stack) for r in roles]).get if roles else {}.get
+    return [check(role, stack, inspect(ref(role, stack)), pins) for role in roles]
 
 
 def ready(statuses: list[ImageStatus]) -> bool:
