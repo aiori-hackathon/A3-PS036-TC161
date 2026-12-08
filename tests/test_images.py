@@ -166,3 +166,28 @@ def test_lab_status_asks_docker_once_and_tells_labs_apart(monkeypatch, tmp_path)
     assert mine["containers"] == {"root": True, "unbound": False} and mine["other_running"] == []
     assert other["containers"] == {} and other["other_running"] == ["eco-ui-small-draft06"]
     assert len(asked) == 2 and len(asked[0]) == 4          # one command per page, for the offline image and the three lab images
+
+
+@pytest.mark.parametrize("pdns_state", ["ok", "missing", "mismatch"])
+def test_powerdns_authoritative_image_is_in_status_and_readiness(monkeypatch, tmp_path, pdns_state):
+    from live_lab import lab
+    from live_lab.ui.common import images_ready
+
+    monkeypatch.setattr(lab, "running_containers", lambda: [])
+    monkeypatch.setattr(lab.LabHandle, "compose", property(lambda h: tmp_path / "compose.yml"))
+    monkeypatch.setattr(images, "inspect_all", lambda refs: {ref: {} for ref in refs})
+    monkeypatch.setattr(lab, "docker_problem", lambda: "")
+
+    def fake_status(stack, mode, inspect):
+        return [
+            images.ImageStatus(role, images.ref(role, stack), present=True,
+                               state=pdns_state if role == "pdns" else "ok")
+            for role in images.roles_for(mode, stack)
+        ]
+
+    monkeypatch.setattr(images, "status", fake_status)
+    stt = lab.status(lab.LabHandle(stack="powerdns-draft06"))
+    assert len(stt["images"]) == 3
+    assert stt["images"]["cipherops-eco-pdns:powerdns-draft06"] is (pdns_state == "ok")
+    assert images_ready(stt, "simulated") is (pdns_state == "ok")
+    assert images_ready(stt, "offline")

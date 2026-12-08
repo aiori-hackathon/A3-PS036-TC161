@@ -1,109 +1,143 @@
-# Getting started
+# Local setup and verification
 
-Install, run and test CipherOps on your own machine. On AWS or in Codespaces instead? See [AWS](../deploy/aws/README.md)
-and [Codespaces](codespaces.md).
+Run these commands from the repository root. This guide uses Linux/macOS; for Windows, use the PowerShell activation
+command below and the existing [benchmark](../scripts/run_benchmark.ps1) and [testbed](../ecosystem/scripts/eco.ps1)
+scripts.
 
-## Requirements
+## 1. Set up
 
-- **Docker** (Desktop or Engine) with Compose v2: about 3 CPU cores and 6 GB RAM. The offline harness pins itself to
-  core 2, so the host needs at least 3 cores; pass another core number as the script's second argument if not.
-- **git**
-- **Python 3.11 or newer** for the dashboard and the host tests only.
+You need Git, **Python 3.12 or newer** (Python 3.13 is verified), and Docker with Compose v2 running. Allow at least
+3 CPU cores and 6 GB RAM; the testbed smoke configuration uses CPU IDs 2–5. Image builds can take tens of minutes.
+On a shared Docker host, check with other users before starting the testbed: it uses fixed container names and a
+private `10.53.0.0/24` network.
 
 ```bash
-git clone https://github.com/aiori-hackathon/A3-PS036-TC161.git
+# If you already have this checkout, cd into it instead of cloning.
+git clone --branch main https://github.com/aiori-hackathon/A3-PS036-TC161.git
 cd A3-PS036-TC161
+git status --short --branch
+
+python3.13 -m venv .venv              # or another supported Python 3.12+ executable
+source .venv/bin/activate
+python -m pip install -r requirements-dashboard.txt
+docker compose version
+docker info
 ```
 
-The first image build compiles OpenSSL, liboqs and MTL from source: tens of minutes. Later runs reuse the build cache,
-and the dashboard can pull published images instead.
+In Windows PowerShell, create the environment with `py -3.13 -m venv .venv` and activate it with
+`.\.venv\Scripts\Activate.ps1`. Use `python -m pip install -r requirements-dashboard.txt` afterwards.
+Reactivate the environment in each new terminal. In an existing checkout, check `git status` before switching to `main`;
+do not discard uncommitted changes. The testbed versions described here are available on `main` after they are merged.
 
-## Dashboard
+## 2. Run the dashboard
 
 ```bash
-pip install -r requirements-dashboard.txt
-streamlit run dashboard/live_lab/app.py
+python -m streamlit run dashboard/live_lab/app.py
 ```
 
-The easiest way to use everything below; see the [dashboard guide](../dashboard/live_lab/README.md).
+Open [http://localhost:8501](http://localhost:8501). On **Home → Manage images**, pull or build the required images:
+`latest` for the offline benchmark and your chosen DNS testbed version below. Check that they show as ready; pulls require
+registry access, and builds need internet access and time.
 
-Read-only copy for visitors (port 8502, `CIPHEROPS_MINIMAL=1`): [minimal mode](../deploy/aws/MINIMAL.md#run-it-locally).
+| Use case | Steps | Check |
+| --- | --- | --- |
+| Offline benchmark | **Offline benchmark → Run** → **Quick check** → **Run offline benchmark** → **Results** | A finished run has tables, charts and a report. |
+| DNS testbed | **DNS testbed → Live lab → Prepare** → choose a version, **Small** and algorithms → **Sign zones** → **Start** → **Query** | A lookup returns `NOERROR` and `AD=yes`, not SERVFAIL or a timeout. |
+| DNS testbed benchmark | **DNS testbed → Benchmark** → choose a small run → **Run benchmark** | Review results and failures; invalid runs are excluded from figures. |
+| Compare | **Compare** → choose a finished run | Charts and tables appear for that track. |
 
-## Offline benchmark (command line)
+Use **Stop** in Live lab → Prepare when finished. Stop Streamlit with `Ctrl+C`. Offline and testbed results are separate
+tracks and are not compared on the same chart. See the [dashboard guide](../dashboard/live_lab/README.md) for details.
 
-The harness times every signing and verification call on one dedicated core with no network, and counts DNS message
-bytes.
+### Test the new DNS testbed versions
 
-**1. Preflight (go / no-go).** Builds the image and checks that the reference library works. If the gate fails, no
-numbers are produced and the run exits with `NO-GO`.
+Select the version above the testbed steps, then sign and start fresh zones for each:
+
+| Version in dashboard | Profile | Try in **Algorithms** |
+| --- | --- | --- |
+| Newest Verisign (Nov 2026) | `ietf127` (experimental) | `mtl`, `slh-dsa`, `ecdsa` |
+| PowerDNS · Condensed MTL | `powerdns-draft06` | `mtl`, `slh-dsa`, `ecdsa`; or `ml-dsa-mtl`, `ml-dsa` |
+
+In **Query**, select a signed **Active algorithm** and run the preset lookup through Unbound. Check `NOERROR` and
+`AD=yes`; repeat for the other algorithms. Stop the lab before switching versions. The same choices are also available
+under **Home → Adoption → Playable lanes**.
+
+## 3. Run from scripts
+
+Keep the virtual environment active. Check image status first; if needed, build the images with the commands below
+(or pull them via **Manage images**). The offline script normally builds the image itself; `CIPHEROPS_SKIP_BUILD=1`
+uses the already checked image.
 
 ```bash
-bash scripts/run_benchmark.sh preflight
+python scripts/images.py status --stack latest
+python scripts/images.py status --stack draft06
+python scripts/images.py status --stack ietf127
+python scripts/images.py status --stack powerdns-draft06
+# If missing or mismatched:
+python scripts/images.py build --stack latest --mode offline
+python scripts/images.py build --stack draft06 --mode simulated
+python scripts/images.py build --stack ietf127 --mode simulated
+python scripts/images.py build --stack powerdns-draft06 --mode simulated
 ```
 
-```powershell
-# Windows
-powershell -ExecutionPolicy Bypass -File .\scripts\run_benchmark.ps1 -Command preflight
-```
-
-**2. Run.**
+### Offline benchmark
 
 ```bash
-bash scripts/run_benchmark.sh configs/quick.yaml      # short demonstration (20 / 60 / 200 names, 3 trials)
-bash scripts/run_benchmark.sh                         # full run (50 / 500 / 5,000 names, 10 trials), about 5 hours
+CIPHEROPS_STACK=latest CIPHEROPS_SKIP_BUILD=1 bash scripts/run_benchmark.sh preflight
+# Continue only if the verdict is GO:
+CIPHEROPS_STACK=latest CIPHEROPS_SKIP_BUILD=1 bash scripts/run_benchmark.sh configs/quick.yaml
 ```
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\run_benchmark.ps1 -Config configs/quick.yaml
-powershell -ExecutionPolicy Bypass -File .\scripts\run_benchmark.ps1
-```
+Open `results/runs/<run-id>/report.html`, or the run in **Offline benchmark → Results** and **Compare**. The default
+full run (`bash scripts/run_benchmark.sh`) takes about 5 hours. Both commands pin CPU ID 2; if unavailable, pass an
+available CPU ID as the second argument, e.g. `bash scripts/run_benchmark.sh configs/quick.yaml 0`.
 
-The full run is long because plain SLH-DSA signs about 0.6 s per RRset.
-
-**3. Live validation (optional).** Serves a finished run's signed zone from a real NSD and replays lookups over LAN, WAN
-and lossy network profiles, capturing the packets ([how it works](architecture.md#5-live-mode-flow-real-server-real-packets)).
+Optional: replay a completed offline run against a real NSD with one network profile:
 
 ```bash
-bash scripts/run_live.sh <run-folder> lan 1232 1      # one profile, one UDP size, one repeat
+RUN_ID=REPLACE_WITH_RUN_FOLDER_NAME
+bash scripts/run_live.sh "$RUN_ID" lan 1232 1
 ```
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\run_live.ps1 -Run <run-folder>
-```
+Replace `RUN_ID` with the folder name, not the full path. This requires Docker's `NET_ADMIN` capability.
 
-**4. Read the results.** Open `results/runs/<id>/report.html`, or use the dashboard (**Offline benchmark →
-Results**, then **Compare**). Every file and column: [outputs reference](outputs-reference.md).
+### DNS testbed smoke test
 
-## Configuration
-
-`configs/scenarios.yaml` is the full matrix and `configs/quick.yaml` the short demonstration; both are commented. Software
-versions come from a **stack profile** chosen with `CIPHEROPS_STACK=<profile>` (default `latest` for the harness), see
-[scope and limits](scope-and-limits.md#software-stacks).
-
-## Tests
+This small script-driven run signs zones, starts the lab and checks validated DNS answers for `ecdsa`, `slh-dsa`
+and `mtl`. It can conflict with another running testbed. Choose `draft06`, `ietf127` or `powerdns-draft06`;
+make sure that version's images are ready first.
 
 ```bash
-pip install -r requirements-dashboard.txt
-python -m pytest -m "not harness"          # host tests, no Docker needed
+STACK=ietf127  # or draft06 or powerdns-draft06
+docker run --rm --network none -e "ECO_STACK=$STACK" \
+  -v "$PWD/ecosystem:/eco:z" -v "$PWD/src:/work/src:ro,z" \
+  "cipherops-eco-tools:$STACK" 'python3 -m ecolab prepare configs/smoke.yaml --jobs 2'
+docker compose -f "ecosystem/work/eco-smoke-$STACK/compose.yml" up -d
+docker compose -f "ecosystem/work/eco-smoke-$STACK/compose.yml" exec -T client \
+  python3 -m ecolab smoke configs/smoke.yaml
+docker compose -f "ecosystem/work/eco-smoke-$STACK/compose.yml" down
 ```
 
-The harness gates need the compiled library, so they run inside the image:
+Expect `SMOKE PASSED`; failures or timeouts mean the testbed is not ready. Run the final `down` command even after a
+failed smoke test. The lab uses CPU IDs from [smoke.yaml](../ecosystem/configs/smoke.yaml); adjust those to available
+IDs if needed. For a script-driven testbed benchmark, replace `smoke` with `run` in the `exec` command; output is under
+`ecosystem/results/eco-smoke-<stack>/`. It is separate from dashboard benchmark suites.
+
+## 4. Verify and troubleshoot
 
 ```bash
-docker run --rm --network none cipherops-bench:latest \
-  "python3 -m pytest tests/test_harness.py tests/test_crosscheck.py -q"
+python -m pytest -m "not harness" -q
 ```
 
-What each test file covers: [architecture §4.16](architecture.md#416-tests).
+The host tests should pass; skips are reported separately. The preflight above checks the compiled reference library.
 
-## Troubleshooting
-
-| Symptom | Cause and fix |
+| Problem | What to check |
 | --- | --- |
-| `Permission denied` under `ecosystem/work` or `results` | Docker creates files as root on Linux. The dashboard's **Reset** removes them; by hand use `sudo rm -rf`. |
-| **Sign zones** or **Start** is disabled in DNS testbed | The lab images for the chosen stack are not on this node, or do not match its profile. Open **Manage images** on Home and build or pull them. |
-| Every query to `slh-dsa` returns SERVFAIL on `latest` | Known limitation of that stack; use `draft06` for the lab. |
-| `cpuset` error when the harness container starts | The host has fewer than 3 cores; pass another core number as the script's second argument. |
-| Buttons are greyed out or say "busy" | A benchmark, image build or signing job is running and owns the lab or the CPU; wait or cancel it. |
-| An image build or pull seems idle | It runs in the background. Open **Manage images** to see the live log, or cancel it. |
-| A pulled image shows **does not match** | It was built from other pins than this checkout's stack profile, so it is never used. Pull a matching tag or build locally. |
+| Install fails on Python 3.11 | Use Python 3.12+; the pinned NumPy requires it. |
+| Image missing or mismatched | Build or pull the matching stack in **Manage images**, then check status again. |
+| `cpuset` error | Use available CPU IDs for the offline command or the testbed config. |
+| Plain SLH-DSA returns SERVFAIL | Use `draft06` for the testbed; this is a known limitation of `latest`. |
+| Docker-created files have permission errors | Use the dashboard's scoped **Reset**; check what it will remove before confirming. |
+
+More: [outputs reference](outputs-reference.md) · [scope and limits](scope-and-limits.md) · [AWS](../deploy/aws/README.md) ·
+[Codespaces](codespaces.md).

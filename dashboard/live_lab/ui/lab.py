@@ -24,6 +24,7 @@ from live_lab.ui.common import (
 
 IMAGE_LABELS = {
     "cipherops-eco-nsd": "NSD authoritative servers",
+    "cipherops-eco-pdns": "PowerDNS authoritative servers",
     "cipherops-eco-unbound": "Unbound validating resolver",
     "cipherops-eco-tools": "Signing & probe tools",
 }

@@ -4,10 +4,11 @@ The CipherOps dashboard is one Streamlit app for building the lab, querying it, 
 learning the background. Hover the ⓘ icons for what each setting and measurement means.
 
 ```bash
-pip install -r requirements-dashboard.txt
-streamlit run dashboard/live_lab/app.py
+python -m pip install -r requirements-dashboard.txt
+python -m streamlit run dashboard/live_lab/app.py
 ```
 
+For the Python virtual environment and local verification, start with [Getting started](../../docs/getting-started.md).
 Needs Docker (except for **Learn** and for viewing saved results). On AWS or in Codespaces: [AWS](../../deploy/aws/README.md), [Codespaces](../../docs/codespaces.md).
 For a first visit use the **Small** zone size, and use the **`draft06`** image version for any MTL-versus-plain
 comparison: on `latest` the lab's Unbound answers SERVFAIL for plain SLH-DSA (the dashboard warns about it).
@@ -28,7 +29,7 @@ marks a finished step. Explanations are hidden unless **Help text** (sidebar) is
 | **Prerequisite** (offline) | `cipherops-bench:latest` is on this node and matches its stack profile; build or pull it | Docker |
 | **Offline benchmark** ① Run | the harness on one pinned core, no network; pick *Quick check* or *Full run* | the image |
 | ② Results | tables, charts and downloads of a saved run | a finished run |
-| **Prerequisite** (DNS testbed) | the three lab images for the chosen version (`draft06` or `latest`) are on this node | Docker |
+| **Prerequisite** (DNS testbed) | the three lab images for the chosen version are on this node | Docker |
 | **DNS testbed** · Live lab → Prepare | choose zone size and algorithms, **Sign zones**, **Start** the lab | the lab images |
 | **DNS testbed** · Live lab → Query | switch algorithm, dig, cold/warm cache, packets (same session as Prepare; minimal keeps lookups) | a started lab |
 | **DNS testbed** · Benchmark | independent suite: signs/measures its own lab per zone size (Live lab not required) | the lab images |
@@ -161,8 +162,8 @@ and measures nothing. There are two independent image sets:
 
 - **Offline benchmark**: `cipherops-bench:latest`. The version is fixed, because the harness needs the stack whose
   liboqs has the FIPS 205 names.
-- **DNS testbed**: `cipherops-eco-{nsd,unbound,tools}:<version>`, for the lab version picked in the panel
-  (`draft06` or `latest`). Only the DNS testbed uses it.
+- **DNS testbed**: `cipherops-eco-{nsd,unbound,tools}:<version>`, or `pdns` instead of `nsd` for
+  `powerdns-draft06`. Pick `draft06`, `latest`, `ietf127`, or `powerdns-draft06` in the lab version selector.
 
 When something is missing the panel shows what and offers, inline, how to get it:
 
@@ -178,7 +179,8 @@ Both run as a background job with a live log. Afterwards each image is checked a
 (`ecosystem/stacks/<stack>.env`) through the `io.cipherops.*` labels it carries; the **Images** tab shows ready,
 missing or does-not-match for each, and Benchmark and Lab only use images that pass. The same is available as
 `python scripts/images.py status|build|pull`. The offline harness needs the `latest` stack (its liboqs has the FIPS
-205 names); the lab works with either.
+205 names); the lab uses the selected version. For a concise verification checklist, see
+[Getting started](../../docs/getting-started.md#test-the-new-dns-testbed-versions).
 
 ### Numbers you can change
 
