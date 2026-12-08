@@ -33,7 +33,7 @@ jobs:
           context="$(mktemp -d "$RUNNER_TEMP/registry-smoke.XXXXXX")"
           printf '%s\n' 'CipherOps GHCR permission check. No application code, credentials or executable content.' \
             > "$context/permission-check.txt"
-          docker build --tag "$image" --label "org.opencontainers.image.source=$SOURCE" "$context" -f - <<'DOCKERFILE'
+          docker build --provenance=false --tag "$image" --label "org.opencontainers.image.source=$SOURCE" "$context" -f - <<'DOCKERFILE'
           FROM scratch
           COPY permission-check.txt /permission-check.txt
           DOCKERFILE
@@ -42,6 +42,7 @@ jobs:
           printf '## Repository-token publishing succeeded\n\nImage: `%s`\n\nAuthentication: job-scoped GITHUB_TOKEN; no personal PAT.\n' \
             "$image" >> "$GITHUB_STEP_SUMMARY"
       - name: Report package visibility
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           OWNER: ${{ github.repository_owner }}
