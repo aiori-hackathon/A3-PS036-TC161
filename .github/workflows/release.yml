@@ -3,6 +3,7 @@ name: release
 on:
   push:
     branches: [main]
+    tags: ["candidate-*"]
   workflow_dispatch:
     inputs:
       registry:
@@ -11,7 +12,7 @@ on:
         type: string
 
 concurrency:
-  group: cipherops-release
+  group: cipherops-release-${{ github.ref == 'refs/heads/main' && 'main' || github.sha }}
   cancel-in-progress: false
 
 permissions:
@@ -19,7 +20,7 @@ permissions:
 
 jobs:
   validate:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == format('refs/tags/candidate-{0}', github.sha) || github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/ci.yml
 
   plan:
@@ -43,14 +44,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           CIPHEROPS_REGISTRY: ${{ inputs.registry || vars.CIPHEROPS_REGISTRY || format('ghcr.io/{0}', github.repository_owner) }}
+          CANDIDATE: ${{ github.ref != 'refs/heads/main' }}
         run: |
-          tag="$(gh api "repos/$GH_REPO/releases?per_page=100" --jq \
-            'map(select(.draft == false and .prerelease == false and (.tag_name | startswith("deploy-")))) | .[0].tag_name // ""')"
           args=()
-          if [ -n "$tag" ]; then
-            mkdir previous
-            gh release download "$tag" --pattern release.json --dir previous
-            args=(--previous previous/release.json)
+          if [ "$CANDIDATE" = false ]; then
+            tag="$(gh api "repos/$GH_REPO/releases?per_page=100" --jq \
+              'map(select(.draft == false and .prerelease == false and (.tag_name | startswith("deploy-")))) | .[0].tag_name // ""')"
+            if [ -n "$tag" ]; then
+              mkdir previous
+              gh release download "$tag" --pattern release.json --dir previous
+              args=(--previous previous/release.json)
+            fi
           fi
           python scripts/release.py plan "${args[@]}" --output plan.json
           python - <<'PY'
@@ -149,15 +153,21 @@ jobs:
       - name: Publish the complete deployment manifest
         env:
           GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ github.ref != 'refs/heads/main' }}
         run: |
           mkdir -p fragments
           python scripts/release.py assemble --plan plan.json --fragments fragments --output release.json
-          gh release create "deploy-$GITHUB_SHA" release.json --target "$GITHUB_SHA" --latest \
+          if [ "$CANDIDATE" = true ]; then
+            channel=(--prerelease --latest=false)
+          else
+            channel=(--latest)
+          fi
+          gh release create "deploy-$GITHUB_SHA" release.json --target "$GITHUB_SHA" "${channel[@]}" \
             --title "Node release $GITHUB_SHA" --notes "Validated code and digest-pinned images. See deploy/aws/README.md."
 
   deploy:
     needs: release
-    if: vars.AWS_ROLE_ARN != ''
+    if: github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read

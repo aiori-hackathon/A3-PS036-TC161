@@ -1,11 +1,13 @@
 """Release planning, publishing provenance and digest verification. No Docker or network."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -274,3 +276,48 @@ def test_workflow_assembles_complete_manifest_and_rejects_missing_fragments(tmp_
     release.write(fragments / "ietf127.json", {**expected, "profiles": {"ietf127": profiles["ietf127"]}})
     release.main()
     assert release.read(output) == expected
+
+
+def test_candidate_workflow_plans_every_stack_without_reusing_a_stable_release(tmp_path):
+    workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
+    script = next(step["run"] for step in workflow["jobs"]["plan"]["steps"] if step.get("id") == "plan")
+    output = tmp_path / "outputs"
+    stubs = """
+    gh() { echo "Candidate must not query or reuse a previous release" >&2; return 99; }
+    python() {
+      if [ "$1" = scripts/release.py ]; then
+        shift
+        "$PYTHON_EXECUTABLE" "$RELEASE_SCRIPT" "$@"
+      else
+        "$PYTHON_EXECUTABLE" "$@"
+      fi
+    }
+    """
+    subprocess.run(["bash", "-euo", "pipefail", "-c", stubs + script], cwd=tmp_path, check=True, env={
+        **os.environ, "CANDIDATE": "true", "CIPHEROPS_REGISTRY": "ghcr.io/aiori-hackathon",
+        "PYTHON_EXECUTABLE": sys.executable, "RELEASE_SCRIPT": str(ROOT / "scripts/release.py"),
+        "GITHUB_OUTPUT": str(output),
+    })
+    result = release.read(tmp_path / "plan.json")
+    assert {row["stack"] for row in result["builds"]} == set(manifest()["profiles"])
+    assert not result["profiles"]
+    outputs = dict(line.split("=", 1) for line in output.read_text().splitlines())
+    assert outputs["has_builds"] == "true"
+    assert outputs["registry"] == result["registry"]
+    assert outputs["registry_host"] == "ghcr.io"
+
+
+@pytest.mark.parametrize("candidate", [True, False])
+def test_workflow_keeps_candidates_out_of_production_latest(tmp_path, candidate):
+    workflow = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())
+    script = next(step["run"] for step in workflow["jobs"]["release"]["steps"]
+                  if step.get("name") == "Publish the complete deployment manifest")
+    stubs = 'python() { :; }\ngh() { printf "%s\\n" "$@"; }\n'
+    result = subprocess.run(["bash", "-euo", "pipefail", "-c", stubs + script],
+                            cwd=tmp_path, check=True, text=True, capture_output=True,
+                            env={**os.environ, "CANDIDATE": str(candidate).lower(), "GITHUB_SHA": SHA})
+    args = result.stdout.splitlines()
+    assert args[:3] == ["release", "create", f"deploy-{SHA}"]
+    assert ("--prerelease" in args) == candidate
+    assert ("--latest=false" in args) == candidate
+    assert ("--latest" in args) != candidate

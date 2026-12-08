@@ -1,5 +1,6 @@
 """The AWS template and bootstrap script: they parse, and the properties that keep the node private stay true. No AWS."""
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -78,6 +79,19 @@ def test_bootstrap_waits_for_network_and_selects_an_exact_release(template):
     script = node["Properties"]["UserData"]["Fn::Base64"]["Sub"]
     assert "checkout --detach '${ReleaseRevision}'" in script
     assert template["Parameters"]["ReleaseRevision"]["AllowedPattern"] == "^[0-9a-f]{40}$"
+    assert "AUTO_UPDATE_ON_BOOT='${AutoUpdateOnBoot}'" in script
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_bootstrap_can_leave_a_candidate_pinned_across_reboots(enabled):
+    text = (AWS / "bootstrap.sh").read_text()
+    start = text.index('if [ "$AUTO_UPDATE_ON_BOOT" = true ]; then')
+    end = text.index("\nfi", start) + len("\nfi")
+    stubs = 'systemctl() { printf "%s\\n" "$*"; }\nlog() { :; }\n'
+    result = subprocess.run(["bash", "-euo", "pipefail", "-c", stubs + text[start:end]],
+                            check=True, text=True, capture_output=True,
+                            env={**os.environ, "AUTO_UPDATE_ON_BOOT": str(enabled).lower()})
+    assert result.stdout.strip() == f"{'enable' if enabled else 'disable'} cipherops-update"
 
 
 def test_node_cannot_delete_archived_results_and_automation_is_scoped(template):

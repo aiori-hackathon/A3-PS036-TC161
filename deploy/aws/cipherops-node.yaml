@@ -10,7 +10,7 @@ Metadata:
       - Label: { default: Node }
         Parameters: [InstanceType, VolumeSizeGiB, LatestAmiId]
       - Label: { default: Software }
-        Parameters: [RepoUrl, RepoBranch, ReleaseRevision, Registry, ComposeVersion, ResultsBucket]
+        Parameters: [RepoUrl, RepoBranch, ReleaseRevision, AutoUpdateOnBoot, Registry, ComposeVersion, ResultsBucket]
       - Label: { default: "Network and access (optional SSH)" }
         Parameters: [VpcCidr, KeyName, SshCidr]
 
@@ -48,6 +48,11 @@ Parameters:
     Type: String
     AllowedPattern: ^[0-9a-f]{40}$
     Description: Full commit SHA of a published deploy-SHA GitHub release containing release.json.
+  AutoUpdateOnBoot:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Enable latest stable release reconciliation on boot. Set false when testing a pre-merge candidate.
   ResultsBucket:
     Type: String
     AllowedPattern: ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$
@@ -256,7 +261,8 @@ Resources:
           if [ $status -eq 0 ]; then
             REPOSITORY="$(printf '%s' '${RepoUrl}' | sed -e 's|https://github.com/||' -e 's|\.git$||')"
             DEPLOYMENT_ID="$(printf '%s' '${AWS::StackId}' | awk -F/ '{print $NF}')"
-            REGISTRY='${Registry}' COMPOSE_VERSION='${ComposeVersion}' RESULTS_BUCKET='${ResultsBucket}' \
+            REGISTRY='${Registry}' AUTO_UPDATE_ON_BOOT='${AutoUpdateOnBoot}' \
+              COMPOSE_VERSION='${ComposeVersion}' RESULTS_BUCKET='${ResultsBucket}' \
               RESULTS_PREFIX="${AWS::StackName}/$DEPLOYMENT_ID" REPOSITORY="$REPOSITORY" AWS_REGION='${AWS::Region}' \
               bash /opt/cipherops/deploy/aws/bootstrap.sh || status=$?
           fi

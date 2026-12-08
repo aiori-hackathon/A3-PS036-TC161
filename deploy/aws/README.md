@@ -33,6 +33,7 @@ There is no NAT gateway, load balancer or Elastic IP.
 images to **`ghcr.io/aiori-hackathon`** by default, and creates a GitHub release named
 `deploy-<full commit SHA>` with `release.json`.
 Run it manually on `main` for the first release. No AWS credentials are needed to build/publish.
+Before this workflow is merged into `main`, use the candidate-tag flow below instead of manual dispatch.
 
 1. Allow GitHub Actions to create releases (`contents: write`) and packages (`packages: write`).
 2. Default GHCR publishing uses the temporary repository **`GITHUB_TOKEN`**, not a personal PAT.
@@ -102,6 +103,41 @@ The dashboard's legacy **Pull from registry** still uses profile tags on unmanag
 Managed AWS services set `CIPHEROPS_MANAGED_NODE=1` and refuse ad-hoc builds/profile-tag pulls; use the SSM refresh below.
 Starting a lab after refresh recreates containers using the activated images.
 
+### Publish and test a branch before merging
+
+GitHub requires a manually dispatched workflow to exist on the default branch. For the first pre-merge release,
+push the reviewed branch, then explicitly tag its clean committed HEAD:
+
+```bash
+git switch fix/aws-release-deployment
+git push origin fix/aws-release-deployment
+SHA="$(git rev-parse HEAD)"
+git tag "candidate-$SHA" "$SHA"
+git push origin "refs/tags/candidate-$SHA"
+```
+
+Only a `candidate-<full SHA>` tag pointing to that exact SHA passes the candidate tag gate. Ordinary PR branch
+pushes do not publish images. Once the workflow is on `main`, manual dispatch on a non-main ref also produces a candidate.
+Candidates run validation, rebuild **all four profiles**, and publish a complete `deploy-SHA` **prerelease**.
+They never change GitHub's production "latest" pointer and never run the AWS deployment job.
+Wait for the release job to succeed and verify `release.json` before provisioning. All image packages must be public.
+
+For the AWS test node, use this candidate's template and set:
+
+- `RepoBranch=fix/aws-release-deployment` (or `candidate-<full SHA>`).
+- `ReleaseRevision=<the full candidate SHA>`.
+- `AutoUpdateOnBoot=false`, so reboot cannot switch to an older or unrelated stable release.
+- Leave `GitHubOidcProviderArn`/`GitHubOidcSubject` empty and `AWS_ROLE_ARN` unset until initial testing is complete.
+- Keep other region, results bucket, registry and node requirements below unchanged.
+
+With boot reconciliation disabled, manual SSM updates remain available: always select the explicit candidate SHA,
+not `latest`. Test dashboard/lab behavior, backup/restore and reboot before merging.
+Then merge through a normal merge/squash commit (a new SHA), let `main` publish its stable release, and explicitly
+update the test node to that SHA. Do not overwrite or repurpose the existing candidate's manifest/tag.
+After acceptance, an authorized administrator can run `sudo -A systemctl enable cipherops-update` on the idle node
+and configure the main-only OIDC deployment role. Merely changing `AutoUpdateOnBoot` in CloudFormation does not
+rerun bootstrap on an existing node; new stacks should use its default `true`.
+
 ## 3. Persistent results stack (once)
 
 Create a separate stack named `cipherops-results` using [results-bucket.yaml](results-bucket.yaml).
@@ -129,6 +165,7 @@ Use the template from the same commit as the published release. In the console u
 | Parameter | Value |
 | --- | --- |
 | `ReleaseRevision` | Required full SHA from the successful `deploy-SHA` release |
+| `AutoUpdateOnBoot` | Default `true`; set `false` for pre-merge candidate testing |
 | `ResultsBucket` | Bucket output from step 3 |
 | `TeamUserName` | `team-cipherops` (must already exist) |
 | `InstanceType` | `c7i.2xlarge` for the budget option, or default `m7i.2xlarge` |

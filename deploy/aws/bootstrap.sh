@@ -4,6 +4,7 @@
 #
 #   REGISTRY       public source or digest-preserving mirror       (default ghcr.io/aiori-hackathon)
 #   COMPOSE_VERSION  docker compose release to install             (default v5.6.1)
+#   AUTO_UPDATE_ON_BOOT  reconcile latest stable release on boot   (default true; false for candidates)
 #
 # It installs Docker, Compose and Python, pulls the pinned images (instead of compiling them for tens of minutes), and
 # runs the dashboard as a service bound to 127.0.0.1:8501. Nothing is exposed to the network: reach it through an SSM
@@ -12,6 +13,11 @@ set -euo pipefail
 
 REGISTRY="${REGISTRY:-ghcr.io/aiori-hackathon}"
 COMPOSE_VERSION="${COMPOSE_VERSION:-v5.6.1}"
+AUTO_UPDATE_ON_BOOT="${AUTO_UPDATE_ON_BOOT:-true}"
+case "$AUTO_UPDATE_ON_BOOT" in
+  true|false) ;;
+  *) echo "AUTO_UPDATE_ON_BOOT must be true or false" >&2; exit 2 ;;
+esac
 RUN_USER="${RUN_USER:-ec2-user}"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 RESULTS_BUCKET="${RESULTS_BUCKET:?Set RESULTS_BUCKET to an existing private results bucket}"
@@ -150,7 +156,12 @@ systemctl daemon-reload
 systemctl enable --now cipherops-sync.timer cipherops-sync-shutdown
 systemctl start cipherops-sync
 # Start the known-good release first. Future boots attempt reconciliation; a failure stays visible in systemd.
-systemctl enable cipherops-update
+if [ "$AUTO_UPDATE_ON_BOOT" = true ]; then
+  systemctl enable cipherops-update
+else
+  systemctl disable cipherops-update
+  log "Boot reconciliation disabled; keeping the candidate until an explicit update"
+fi
 systemctl enable --now cipherops-dashboard
 
 for _ in $(seq 1 60); do
