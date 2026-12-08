@@ -10,7 +10,7 @@ Metadata:
       - Label: { default: Node }
         Parameters: [InstanceType, VolumeSizeGiB, LatestAmiId]
       - Label: { default: Software }
-        Parameters: [RepoUrl, RepoBranch, Registry, ComposeVersion]
+        Parameters: [RepoUrl, RepoBranch, ReleaseRevision, Registry, ComposeVersion, ResultsBucket]
       - Label: { default: "Network and access (optional SSH)" }
         Parameters: [VpcCidr, KeyName, SshCidr]
 
@@ -37,17 +37,47 @@ Parameters:
   RepoUrl:
     Type: String
     Default: https://github.com/aiori-hackathon/A3-PS036-TC161.git
+    AllowedPattern: ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.git$
     Description: Repository to deploy.
   RepoBranch:
     Type: String
     Default: main
-    Description: Branch, tag or commit-ish to check out. It must contain deploy/aws/bootstrap.sh.
+    AllowedPattern: ^[A-Za-z0-9][A-Za-z0-9._/-]*$
+    Description: Branch or tag to clone. ReleaseRevision selects the exact published code commit.
+  ReleaseRevision:
+    Type: String
+    AllowedPattern: ^[0-9a-f]{40}$
+    Description: Full commit SHA of a published deploy-SHA GitHub release containing release.json.
+  ResultsBucket:
+    Type: String
+    AllowedPattern: ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$
+    Description: Existing private results bucket in this region, managed outside this node stack.
+  TeamUserName:
+    Type: String
+    Default: ""
+    AllowedPattern: ^$|^[A-Za-z0-9+=,.@_-]+$
+    Description: Existing IAM user to grant team access (use team-cipherops). Empty creates no team policy.
+  AllowTeamShell:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Allow team SSM shell access, which is root-equivalent on this instance.
+  GitHubOidcProviderArn:
+    Type: String
+    Default: ""
+    AllowedPattern: ^$|^arn:aws:iam::[0-9]{12}:oidc-provider/token.actions.githubusercontent.com$
+    Description: Existing GitHub OIDC provider ARN. Empty disables the Actions deployment role.
+  GitHubOidcSubject:
+    Type: String
+    Default: ""
+    Description: Exact GitHub OIDC sub claim for this repository's main branch (including IDs when applicable).
   Registry:
     Type: String
     Default: ghcr.io/hackchamp25
+    AllowedPattern: ^[a-z0-9.-]+/[a-z0-9._/-]+$
     Description: >-
       Registry namespace the pinned images are pulled from (must be public). The default is the team registry. The
-      bootstrap pulls the latest offline image and the draft06 lab images.
+      bootstrap pulls only the digests recorded in the published release manifest.
   ComposeVersion:
     Type: String
     Default: v5.6.1
@@ -71,10 +101,20 @@ Parameters:
       dashboard itself is never exposed: tunnel to it.
 
 Conditions:
+  HasTeamUser: !Not [!Equals [!Ref TeamUserName, ""]]
+  HasTeamShell: !Equals [!Ref AllowTeamShell, "true"]
+  HasGitHubOidc: !Not [!Equals [!Ref GitHubOidcProviderArn, ""]]
   HasKey: !Not [!Equals [!Ref KeyName, ""]]
   HasSsh: !And
     - !Condition HasKey
     - !Not [!Equals [!Ref SshCidr, ""]]
+
+Rules:
+  RequireOidcSubject:
+    RuleCondition: !Not [!Equals [!Ref GitHubOidcProviderArn, ""]]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref GitHubOidcSubject, ""]]
+        AssertDescription: Supply the exact main-branch subject when enabling GitHub OIDC.
 
 Resources:
   Vpc:
@@ -154,6 +194,20 @@ Resources:
             Action: sts:AssumeRole
       ManagedPolicyArns:
         - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore   # Session Manager: shell and port-forward, no SSH needed
+      Policies:
+        - PolicyName: ResultsArchive
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${ResultsBucket}"
+                Condition:
+                  StringLike:
+                    s3:prefix: [!Sub "${AWS::StackName}/*"]
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${ResultsBucket}/${AWS::StackName}/*"
 
   NodeInstanceProfile:
     Type: AWS::IAM::InstanceProfile
@@ -162,7 +216,7 @@ Resources:
 
   Node:
     Type: AWS::EC2::Instance
-    DependsOn: DefaultRoute          # the bootstrap needs outbound access
+    DependsOn: [DefaultRoute, SubnetRouteTableAssociation]
     CreationPolicy:
       ResourceSignal:
         Count: 1
@@ -194,14 +248,151 @@ Resources:
           status=0
           dnf -y install git aws-cfn-bootstrap || status=$?
           if [ $status -eq 0 ]; then
-            git clone --depth 1 --no-single-branch --branch ${RepoBranch} ${RepoUrl} /opt/cipherops || status=$?
+            git clone --filter=blob:none --no-checkout --branch '${RepoBranch}' '${RepoUrl}' /opt/cipherops || status=$?
           fi
           if [ $status -eq 0 ]; then
-            REGISTRY=${Registry} COMPOSE_VERSION=${ComposeVersion} bash /opt/cipherops/deploy/aws/bootstrap.sh || status=$?
+            git -C /opt/cipherops fetch origin '${ReleaseRevision}' && git -C /opt/cipherops checkout --detach '${ReleaseRevision}' || status=$?
+          fi
+          if [ $status -eq 0 ]; then
+            REPOSITORY="$(printf '%s' '${RepoUrl}' | sed -e 's|https://github.com/||' -e 's|\.git$||')"
+            DEPLOYMENT_ID="$(printf '%s' '${AWS::StackId}' | awk -F/ '{print $NF}')"
+            REGISTRY='${Registry}' COMPOSE_VERSION='${ComposeVersion}' RESULTS_BUCKET='${ResultsBucket}' \
+              RESULTS_PREFIX="${AWS::StackName}/$DEPLOYMENT_ID" REPOSITORY="$REPOSITORY" AWS_REGION='${AWS::Region}' \
+              bash /opt/cipherops/deploy/aws/bootstrap.sh || status=$?
           fi
           /opt/aws/bin/cfn-signal -e $status --stack ${AWS::StackName} --resource Node --region ${AWS::Region}
 
+  UpdateDocument:
+    Type: AWS::SSM::Document
+    Properties:
+      DocumentType: Command
+      Content:
+        schemaVersion: "2.2"
+        description: Activate a digest-pinned CipherOps release only when the node is idle.
+        parameters:
+          Revision:
+            type: String
+            default: latest
+            allowedPattern: ^(latest|[0-9a-f]{40})$
+        mainSteps:
+          - action: aws:runShellScript
+            name: Update
+            inputs:
+              timeoutSeconds: "1800"
+              runCommand: ["python3.12 /opt/cipherops/deploy/aws/update.py '{{ Revision }}'"]
+
+  BackupDocument:
+    Type: AWS::SSM::Document
+    Properties:
+      DocumentType: Command
+      Content:
+        schemaVersion: "2.2"
+        description: Complete an S3 results backup before stopping or deleting the node.
+        mainSteps:
+          - action: aws:runShellScript
+            name: Backup
+            inputs:
+              timeoutSeconds: "900"
+              runCommand: ["systemctl start cipherops-sync"]
+
+  TeamPolicy:
+    Type: AWS::IAM::Policy
+    Condition: HasTeamUser
+    Properties:
+      PolicyName: !Sub "${AWS::StackName}-team"
+      Users: [!Ref TeamUserName]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: [ec2:DescribeInstances, ssm:DescribeInstanceInformation, ssm:GetConnectionStatus, cloudformation:DescribeStacks, ssm:GetCommandInvocation]
+            Resource: "*"
+          - Effect: Allow
+            Action: [ec2:StartInstances, ec2:StopInstances]
+            Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Node}"
+            Condition:
+              Bool: { "aws:MultiFactorAuthPresent": "true" }
+          - Effect: Allow
+            Action: ssm:StartSession
+            Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Node}"
+            Condition:
+              Bool: { "aws:MultiFactorAuthPresent": "true" }
+              BoolIfExists: { "ssm:SessionDocumentAccessCheck": "true" }
+          - Effect: Allow
+            Action: ssm:StartSession
+            Resource:
+              - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}::document/AWS-StartPortForwardingSession"
+              - !If
+                - HasTeamShell
+                - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/SSM-SessionManagerRunShell"
+                - !Ref AWS::NoValue
+            Condition:
+              Bool: { "aws:MultiFactorAuthPresent": "true" }
+          - Effect: Allow
+            Action: [ssm:TerminateSession, ssm:ResumeSession, ssmmessages:OpenDataChannel]
+            Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:session/*"
+            Condition:
+              StringEquals:
+                ssm:resourceTag/aws:ssmmessages:session-id: "${aws:userid}"
+          - Effect: Allow
+            Action: ssm:SendCommand
+            Resource:
+              - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Node}"
+              - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${UpdateDocument}"
+              - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${BackupDocument}"
+            Condition:
+              Bool: { "aws:MultiFactorAuthPresent": "true" }
+          - Effect: Allow
+            Action: s3:ListBucket
+            Resource: !Sub "arn:${AWS::Partition}:s3:::${ResultsBucket}"
+            Condition:
+              Bool: { "aws:MultiFactorAuthPresent": "true" }
+              StringLike:
+                s3:prefix: [!Sub "${AWS::StackName}/*"]
+          - Effect: Allow
+            Action: [s3:GetObject, s3:PutObject]
+            Resource: !Sub "arn:${AWS::Partition}:s3:::${ResultsBucket}/${AWS::StackName}/*"
+            Condition:
+              Bool: { "aws:MultiFactorAuthPresent": "true" }
+
+  GitHubDeploymentRole:
+    Type: AWS::IAM::Role
+    Condition: HasGitHubOidc
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Ref GitHubOidcProviderArn }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref GitHubOidcSubject
+      Policies:
+        - PolicyName: DeployThisNode
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Node}"
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${UpdateDocument}"
+              - Effect: Allow
+                Action: [ssm:GetCommandInvocation, ec2:DescribeInstances]
+                Resource: "*"
+
 Outputs:
+  UpdateDocument:
+    Description: Scoped SSM document for manual or GitHub Actions refresh.
+    Value: !Ref UpdateDocument
+  BackupDocument:
+    Description: Run and wait for success before deleting this stack.
+    Value: !Ref BackupDocument
+  GitHubDeploymentRoleArn:
+    Condition: HasGitHubOidc
+    Value: !GetAtt GitHubDeploymentRole.Arn
   InstanceId:
     Description: The node.
     Value: !Ref Node

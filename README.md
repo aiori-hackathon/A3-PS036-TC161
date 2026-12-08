@@ -65,18 +65,23 @@ the dashboard can pull ready-made images instead (**Manage images** on its Home 
 | **Local machine** | development, or the quick run | below, and [Getting started](docs/getting-started.md) |
 | **Codespaces** | trying it with nothing installed | [Codespaces](docs/codespaces.md) |
 
-**On AWS** (needs the AWS CLI and the Session Manager plugin; about 15 minutes to deploy, no port is opened):
+**On AWS** (first publish a complete release and create the separate results bucket; see the
+[AWS runbook](deploy/aws/README.md). No dashboard port is opened):
 
 ```bash
 aws cloudformation deploy --region ap-south-1 --stack-name cipherops \
-  --template-file deploy/aws/cipherops-node.yaml --capabilities CAPABILITY_IAM
+  --template-file deploy/aws/cipherops-node.yaml --capabilities CAPABILITY_IAM \
+  --parameter-overrides ReleaseRevision=<full-published-SHA> ResultsBucket=<existing-results-bucket> \
+    TeamUserName=team-cipherops
 aws cloudformation describe-stacks --region ap-south-1 --stack-name cipherops \
   --query "Stacks[0].Outputs[?OutputKey=='DashboardTunnel'].OutputValue" --output text   # run what it prints, then open http://localhost:8501
-aws cloudformation delete-stack --region ap-south-1 --stack-name cipherops              # when you are done: it bills by the hour
 ```
 
-The node pulls the pinned images from `ghcr.io/hackchamp25`, so both tracks are ready on arrival. To let a teammate in
-with their own AWS login, see [ACCESS.md](deploy/aws/ACCESS.md); for the full run and freezing its result, see
+Use an authorized temporary administrative role for CLI provisioning, never root access keys; console provisioning
+is documented for a root-only owner. The node pulls digest-pinned images from `ghcr.io/hackchamp25`. Main merges
+publish releases and can refresh idle EC2 through SSM. Before deleting a stack, complete and verify an S3 backup
+(pcaps require separate export). For `team-cipherops` IAM access see [ACCESS.md](deploy/aws/ACCESS.md);
+for the full run and freezing its result, see
 [results](hackathon/results/README.md#reproduce).
 
 **Locally:**

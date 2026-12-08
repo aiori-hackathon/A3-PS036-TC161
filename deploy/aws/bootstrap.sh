@@ -14,6 +14,11 @@ REGISTRY="${REGISTRY:-ghcr.io/hackchamp25}"
 COMPOSE_VERSION="${COMPOSE_VERSION:-v5.6.1}"
 RUN_USER="${RUN_USER:-ec2-user}"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+RESULTS_BUCKET="${RESULTS_BUCKET:?Set RESULTS_BUCKET to an existing private results bucket}"
+RESULTS_PREFIX="${RESULTS_PREFIX:?Set RESULTS_PREFIX to a unique deployment prefix}"
+AWS_REGION="${AWS_REGION:?Set AWS_REGION to the node region}"
+REPOSITORY="${REPOSITORY:-aiori-hackathon/A3-PS036-TC161}"
+RELEASE_REVISION="$(git -C "$REPO_DIR" rev-parse HEAD)"
 
 log() { echo "[$(date -u +%FT%TZ)] $*"; }
 
@@ -23,7 +28,7 @@ if [ "$(nproc)" -lt 8 ]; then
 fi
 
 log "packages"
-dnf -y install docker git python3.12 python3.12-pip
+dnf -y install docker git python3.12 python3.12-pip awscli-2
 systemctl enable --now docker
 usermod -aG docker "$RUN_USER"
 
@@ -31,22 +36,93 @@ log "docker compose $COMPOSE_VERSION"
 install -d /usr/local/lib/docker/cli-plugins
 curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-compose \
   "https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}/docker-compose-linux-x86_64"
+checksum="$(mktemp)"
+curl -fsSL -o "$checksum" \
+  "https://github.com/docker/compose/releases/download/${COMPOSE_VERSION}/docker-compose-linux-x86_64.sha256"
+(cd /usr/local/lib/docker/cli-plugins && sed 's/docker-compose-linux-x86_64/docker-compose/' "$checksum" | sha256sum -c -)
+rm "$checksum"
 chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
 docker compose version
 
 log "python environment in $REPO_DIR/.venv"
 chown -R "$RUN_USER": "$REPO_DIR"
-runuser -u "$RUN_USER" -- python3.12 -m venv "$REPO_DIR/.venv"
+install -d -o "$RUN_USER" /opt/cipherops-venvs /opt/cipherops-staging
+install -d /etc/cipherops /var/lib/cipherops
+runuser -u "$RUN_USER" -- python3.12 -m venv "/opt/cipherops-venvs/$RELEASE_REVISION"
+runuser -u "$RUN_USER" -- ln -s "/opt/cipherops-venvs/$RELEASE_REVISION" "$REPO_DIR/.venv"
 runuser -u "$RUN_USER" -- "$REPO_DIR/.venv/bin/pip" install --quiet --upgrade pip
 runuser -u "$RUN_USER" -- "$REPO_DIR/.venv/bin/pip" install --quiet -r "$REPO_DIR/requirements-dashboard.txt"
 runuser -u "$RUN_USER" -- install -d "$REPO_DIR/results"
 
-# The node needs the offline harness image (it exists for the latest stack only) and the lab images of draft06, the
-# version the lab is used with. Lab images for latest are not pulled; the dashboard's prerequisite panel can fetch them.
-log "pulling images from $REGISTRY"
+log "pulling the digest-pinned release from $REGISTRY"
 cd "$REPO_DIR"
-.venv/bin/python scripts/images.py pull --stack latest --mode offline --registry "$REGISTRY"
-.venv/bin/python scripts/images.py pull --stack draft06 --mode simulated --registry "$REGISTRY"
+curl -fsSL "https://github.com/$REPOSITORY/releases/download/deploy-$RELEASE_REVISION/release.json" \
+  -o /var/lib/cipherops/current-release.json
+.venv/bin/python - "$RELEASE_REVISION" "$REGISTRY" <<'PY'
+import json
+import sys
+from pathlib import Path
+m = json.loads(Path("/var/lib/cipherops/current-release.json").read_text())
+if m["revision"] != sys.argv[1] or m["registry"] != sys.argv[2]:
+    raise SystemExit("Release identity or registry differs from the requested deployment")
+PY
+.venv/bin/python -B scripts/release.py pull /var/lib/cipherops/current-release.json --activate
+.venv/bin/python - "$RUN_USER" "$REPOSITORY" "$REGISTRY" <<'PY'
+import json
+import sys
+from pathlib import Path
+Path("/etc/cipherops/node.json").write_text(json.dumps(
+    dict(zip(("user", "repository", "registry"), sys.argv[1:]))) + "\n")
+PY
+printf 'RESULTS_BUCKET=%s\nRESULTS_PREFIX=%s\nAWS_DEFAULT_REGION=%s\n' \
+  "$RESULTS_BUCKET" "$RESULTS_PREFIX" "$AWS_REGION" > /etc/cipherops/sync.env
+chmod 600 /etc/cipherops/sync.env
+cat > /etc/systemd/system/cipherops-sync.service <<EOF
+[Unit]
+Description=Back up CipherOps results to S3
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/cipherops/sync.env
+ExecStart=/bin/bash $REPO_DIR/deploy/aws/sync-results.sh
+EOF
+cat > /etc/systemd/system/cipherops-sync.timer <<'EOF'
+[Unit]
+Description=Back up CipherOps results every 30 minutes
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=30min
+[Install]
+WantedBy=timers.target
+EOF
+cat > /etc/systemd/system/cipherops-sync-shutdown.service <<EOF
+[Unit]
+Description=Best-effort results backup before shutdown
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/etc/cipherops/sync.env
+ExecStart=/bin/true
+ExecStop=/bin/bash $REPO_DIR/deploy/aws/sync-results.sh
+TimeoutStopSec=300
+[Install]
+WantedBy=multi-user.target
+EOF
+cat > /etc/systemd/system/cipherops-update.service <<EOF
+[Unit]
+Description=Reconcile the latest published CipherOps release on boot
+Wants=network-online.target
+After=network-online.target docker.service cipherops-dashboard.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3.12 $REPO_DIR/deploy/aws/update.py latest
+TimeoutStartSec=1800
+[Install]
+WantedBy=multi-user.target
+EOF
 
 log "dashboard service"
 cat > /etc/systemd/system/cipherops-dashboard.service <<EOF
@@ -60,14 +136,21 @@ User=$RUN_USER
 SupplementaryGroups=docker
 WorkingDirectory=$REPO_DIR
 Environment=CIPHEROPS_REGISTRY=$REGISTRY
+Environment=CIPHEROPS_MANAGED_NODE=1
+Environment=CIPHEROPS_MAINTENANCE_FILE=/var/lib/cipherops/maintenance
 Environment=STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
 ExecStart=$REPO_DIR/.venv/bin/python -m streamlit run dashboard/live_lab/app.py --server.address 127.0.0.1 --server.port 8501 --server.headless true
 Restart=on-failure
+KillMode=process
 
 [Install]
 WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
+systemctl enable --now cipherops-sync.timer cipherops-sync-shutdown
+systemctl start cipherops-sync
+# Start the known-good release first. Future boots attempt reconciliation; a failure stays visible in systemd.
+systemctl enable cipherops-update
 systemctl enable --now cipherops-dashboard
 
 for _ in $(seq 1 60); do

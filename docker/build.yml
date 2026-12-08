@@ -44,3 +44,5 @@ services:
       dockerfile: docker/Dockerfile.pdns
       args:
         STACK: ${STACK:?pass --env-file ecosystem/stacks/<profile>.env}
+        VCS_REF: ${VCS_REF:-unknown}
+        VCS_URL: ${VCS_URL:-}
