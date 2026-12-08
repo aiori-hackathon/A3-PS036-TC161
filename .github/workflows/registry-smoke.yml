@@ -1,0 +1,51 @@
+name: registry-smoke
+
+on:
+  push:
+    branches: [test/aiori-ghcr-permissions]
+    paths: [.github/workflows/registry-smoke.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish-sample:
+    if: github.ref == 'refs/heads/test/aiori-ghcr-permissions'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Authenticate with the temporary repository token, not a PAT
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build and publish a data-only sample
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          owner="${OWNER,,}"
+          package=cipherops-registry-smoke-a3-ps036-tc161
+          image="ghcr.io/$owner/$package:run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          context="$(mktemp -d "$RUNNER_TEMP/registry-smoke.XXXXXX")"
+          printf '%s\n' 'CipherOps GHCR permission check. No application code, credentials or executable content.' \
+            > "$context/permission-check.txt"
+          docker build --tag "$image" --label "org.opencontainers.image.source=$SOURCE" "$context" -f - <<'DOCKERFILE'
+          FROM scratch
+          COPY permission-check.txt /permission-check.txt
+          DOCKERFILE
+          docker push "$image"
+          docker buildx imagetools inspect "$image"
+          printf '## Repository-token publishing succeeded\n\nImage: `%s`\n\nAuthentication: job-scoped GITHUB_TOKEN; no personal PAT.\n' \
+            "$image" >> "$GITHUB_STEP_SUMMARY"
+      - name: Report package visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          gh api "orgs/$OWNER/packages/container/cipherops-registry-smoke-a3-ps036-tc161" \
+            --jq '{name,visibility,html_url}' | tee -a "$GITHUB_STEP_SUMMARY"
