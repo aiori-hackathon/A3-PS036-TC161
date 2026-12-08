@@ -170,7 +170,7 @@ When something is missing the panel shows what and offers, inline, how to get it
 - **Build locally** compiles OpenSSL, liboqs and MTL once (tens of minutes) and the lab servers on top, all from
   `docker/Dockerfile`.
 - **Pull from registry** downloads images someone published (default
-  `ghcr.io/hackchamp25`, or the `CIPHEROPS_REGISTRY` environment variable) and tags them with the
+  `ghcr.io/aiori-hackathon`, or the `CIPHEROPS_REGISTRY` environment variable) and tags them with the
   local names. This is the legacy profile-tag path for unmanaged developer nodes. The release publisher
   `scripts/publish_images.sh <stack>` now requires images built with `VCS_REF` equal to the current clean commit and
   publishes commit-qualified tags/digest fragments, not mutable profile aliases. Managed AWS dashboards set

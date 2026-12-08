@@ -30,19 +30,42 @@ There is no NAT gateway, load balancer or Elastic IP.
 ## 2. Configure publishing before creating EC2
 
 [release.yml](../../.github/workflows/release.yml) validates every merge to `main`, builds affected profiles, publishes
-images to **`ghcr.io/hackchamp25`**, and creates a GitHub release named `deploy-<full commit SHA>` with `release.json`.
+images to **`ghcr.io/aiori-hackathon`** by default, and creates a GitHub release named
+`deploy-<full commit SHA>` with `release.json`.
 Run it manually on `main` for the first release. No AWS credentials are needed to build/publish.
 
 1. Allow GitHub Actions to create releases (`contents: write`) and packages (`packages: write`).
-2. Verify package write permission: this repository belongs to `aiori-hackathon`, not `hackchamp25`.
-   If its `GITHUB_TOKEN` cannot publish to the namespace, configure Actions secrets **`GHCR_USERNAME`** and
-   **`GHCR_TOKEN`** for a dedicated publisher with the necessary package write access. Never put tokens in this repo.
+2. Default GHCR publishing uses the temporary repository **`GITHUB_TOKEN`**, not a personal PAT.
+   `github.token` and `github.repository` are supplied by Actions automatically. The `aiori-hackathon` owner is a
+   user account, not an organization; same-owner repository-token publishing was verified with a public sample.
+   New application packages still need write authorization and public visibility.
 3. Make newly created GHCR packages public. The workflow verifies anonymous manifest access and fails otherwise.
    The first publishing attempt may therefore require a visibility change and rerunning the failed publishing job.
 4. Choose a sufficiently large amd64 build runner. Each profile builds separately, at most two at once, with a
    three-hour timeout. Set repository variable `IMAGE_BUILD_RUNNER` to a larger/self-hosted runner label if GitHub's
    standard runner runs out of disk/RAM; no automatic deletion of other workloads or runner files is performed.
 5. Wait for the complete GitHub release before proceeding. Existing mutable `latest`/`draft06` tags are not a release.
+
+### Publishing registry configuration
+
+The publishing namespace is selected once and shared by planning, login and every publishing job:
+
+1. Manual workflow **`registry`** input, when nonempty.
+2. Repository Actions variable **`CIPHEROPS_REGISTRY`**, when set.
+3. Default **`ghcr.io/<repository owner>`**, lowercased (`ghcr.io/aiori-hackathon` here).
+
+Use a namespace such as `ghcr.io/aiori-hackathon`, `ghcr.io/another-owner/project` or
+`registry.example.com:5000/team`. The login host is derived from that namespace.
+For another registry, configure Actions secrets **`REGISTRY_USERNAME`** and **`REGISTRY_TOKEN`** for a dedicated,
+least-privileged publishing identity. The repository token is used only for the exact `ghcr.io` host, never sent to a
+custom registry. Another GHCR owner's namespace requires explicit package authorization; do not assume the repository
+token can publish there. If separate credentials are necessary, use a dedicated publisher, not your broad maintainer PAT.
+The former `GHCR_USERNAME`/`GHCR_TOKEN` secrets are no longer read.
+
+Choose the namespace before publishing a **new commit**: changing it rebuilds all profiles. Do not republish a
+previously released SHA to change its registry; deployment mirrors below preserve the existing release instead.
+Neither custom credentials nor this setting make packages public automatically. Nodes currently support only
+anonymous pulls from trusted HTTPS registries; private-registry authentication is not provisioned.
 
 Build rules:
 
@@ -68,12 +91,13 @@ Manual build/publish example (on an authenticated amd64 builder, in a clean comm
 ```bash
 export VCS_REF="$(git rev-parse HEAD)"
 export VCS_URL=https://github.com/aiori-hackathon/A3-PS036-TC161
-export CIPHEROPS_REGISTRY=ghcr.io/hackchamp25
+export CIPHEROPS_REGISTRY=ghcr.io/aiori-hackathon
 python3 scripts/images.py build --stack draft06 --mode simulated
 bash scripts/publish_images.sh draft06 simulated --output /tmp/draft06-images.json
 ```
 
 That file is a profile fragment, not a complete node release. The workflow plans and assembles the complete manifest.
+CLI `--registry host/namespace` overrides `CIPHEROPS_REGISTRY` for publishing.
 The dashboard's legacy **Pull from registry** still uses profile tags on unmanaged developer nodes.
 Managed AWS services set `CIPHEROPS_MANAGED_NODE=1` and refuse ad-hoc builds/profile-tag pulls; use the SSM refresh below.
 Starting a lab after refresh recreates containers using the activated images.
@@ -109,7 +133,7 @@ Use the template from the same commit as the published release. In the console u
 | `TeamUserName` | `team-cipherops` (must already exist) |
 | `InstanceType` | `c7i.2xlarge` for the budget option, or default `m7i.2xlarge` |
 | `VolumeSizeGiB` | Default `100`, minimum `64` |
-| `Registry` | Default `ghcr.io/hackchamp25`; must match the release |
+| `Registry` | Default `ghcr.io/aiori-hackathon`; set the publishing namespace or a digest-preserving public mirror |
 | `RepoUrl`, `RepoBranch` | Default public repository, `main`; the exact checkout is `ReleaseRevision` |
 | `AllowTeamShell` | Default `false`; `true` grants root-equivalent node shell access |
 | `KeyName`, `SshCidr` | Leave empty for SSM-only access |
@@ -132,6 +156,51 @@ aws cloudformation deploy --stack-name cipherops \
 Read stack output `DashboardTunnel`, run it and open <http://localhost:8501>. Start with a small offline smoke run and
 a prepared lab DNSSEC query. These are account-side acceptance checks, not guarantees from local template lint.
 For evaluator sharing see [MINIMAL.md](MINIMAL.md), which is **read-mostly**, not strictly read-only.
+
+### Override the image registry during deployment
+
+Set CloudFormation **`Registry`** to the public source or mirror namespace to use on this node:
+
+```bash
+aws cloudformation deploy --stack-name cipherops \
+  --template-file deploy/aws/cipherops-node.yaml --capabilities CAPABILITY_IAM \
+  --parameter-overrides ReleaseRevision="$SHA" ResultsBucket="$BUCKET" \
+    TeamUserName=team-cipherops InstanceType=c7i.2xlarge Registry=registry.example.com/team
+```
+
+This does **not** rebuild or copy images. Populate the mirror first with every image in `release.json`, under the
+same image repository names and **identical manifest digests**. A digest-preserving copy tool such as `skopeo` can
+copy the complete image without rebuilding (authenticate the copying machine with a scoped publisher credential):
+
+```bash
+gh release download "deploy-$SHA" --pattern release.json --dir /tmp/cipherops-mirror
+MIRROR=registry.example.com/team
+set -euo pipefail
+jq -r '.profiles[].images[].ref' /tmp/cipherops-mirror/release.json | sort -u |
+while IFS= read -r source; do
+  image="${source##*/}"
+  repository="${image%@*}"
+  digest="${image#*@}"
+  skopeo copy --all --preserve-digests "docker://$source" \
+    "docker://$MIRROR/$repository:mirror-${digest#sha256:}"
+  skopeo inspect --no-creds "docker://$MIRROR/$repository@$digest"
+done
+```
+
+The final inspection uses `--no-creds` so cached credentials do not hide private images.
+Some registries transform manifests; if the digest cannot be preserved, that registry is not a suitable mirror.
+No mutable-tag fallback is used. Missing digests or mismatched profile/build labels fail before activation.
+The original release manifest remains unchanged; only the pull location changes.
+
+The chosen namespace is persisted in `/etc/cipherops/node.json` and reused for SSM updates and boot reconciliation.
+Copy each subsequent release's images to the mirror **before** its deployment; otherwise the update fails visibly
+and keeps the known-good release. Automatic mirror synchronization is not included.
+Changing CloudFormation `Registry` on an existing stack does not rerun bootstrap; this is a provisioning setting.
+Reprovision after a verified results backup to change an existing node's mirror.
+
+For manual release tooling, `python3 scripts/release.py pull release.json --registry "$MIRROR" --activate` uses the
+same override. Separate `pull` and `activate` invocations must both receive the same `--registry`.
+These commands only manage images; use the SSM updater, not ad-hoc commands, on a managed node.
 
 ## 5. Enable automatic deployment (once the node exists)
 

@@ -12,9 +12,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ "$#" -eq 0 ]; then
-  echo "usage: scripts/publish_images.sh <stack> [offline|simulated|all] [--output fragment.json]" >&2
+  echo "usage: scripts/publish_images.sh <stack> [offline|simulated|all] [--registry host/namespace] [--output fragment.json]" >&2
   exit 2
 fi
-export CIPHEROPS_REGISTRY="${CIPHEROPS_REGISTRY:-ghcr.io/hackchamp25}"
+export CIPHEROPS_REGISTRY="${CIPHEROPS_REGISTRY:-ghcr.io/aiori-hackathon}"
 export CIPHEROPS_REGISTRY="${CIPHEROPS_REGISTRY,,}"
 exec python3 scripts/release.py publish "$@"

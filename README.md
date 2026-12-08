@@ -78,7 +78,8 @@ aws cloudformation describe-stacks --region ap-south-1 --stack-name cipherops \
 ```
 
 Use an authorized temporary administrative role for CLI provisioning, never root access keys; console provisioning
-is documented for a root-only owner. The node pulls digest-pinned images from `ghcr.io/hackchamp25`. Main merges
+is documented for a root-only owner. The node pulls digest-pinned images from `ghcr.io/aiori-hackathon` by default;
+override `Registry` to use a digest-preserving public mirror (see the runbook). Main merges
 publish releases and can refresh idle EC2 through SSM. Before deleting a stack, complete and verify an S3 backup
 (pcaps require separate export). For `team-cipherops` IAM access see [ACCESS.md](deploy/aws/ACCESS.md);
 for the full run and freezing its result, see

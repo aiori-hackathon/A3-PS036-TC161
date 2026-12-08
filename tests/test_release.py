@@ -51,8 +51,15 @@ def test_first_release_and_shared_docker_change_build_every_profile():
     assert len(release.plan(manifest(), ["docker/Dockerfile"], REGISTRY, OTHER)["builds"]) == count
 
 
+def test_publishing_registry_change_rebuilds_every_profile_without_reusing_old_refs():
+    result = release.plan(manifest(), [], "ghcr.io/aiori-hackathon", OTHER)
+    assert {row["stack"] for row in result["builds"]} == set(manifest()["profiles"])
+    assert not result["profiles"]
+
+
 @pytest.mark.parametrize("problem", ["pins", "digest", "missing", "registry"])
-def test_invalid_release_is_rejected_before_any_pull(monkeypatch, problem):
+@pytest.mark.parametrize("registry", [None, "mirror.example/team"])
+def test_invalid_release_is_rejected_before_any_pull(monkeypatch, problem, registry):
     value = manifest()
     profile = value["profiles"]["latest"]
     if problem == "pins":
@@ -65,7 +72,7 @@ def test_invalid_release_is_rejected_before_any_pull(monkeypatch, problem):
         value["registry"] = "elsewhere.example/team"
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("Docker must not run"))
     with pytest.raises(ValueError):
-        release.pull(value, activate=True)
+        release.pull(value, activate=True, registry=registry)
 
 
 def test_publish_refuses_stale_application_revision(monkeypatch):
@@ -79,7 +86,8 @@ def test_publish_refuses_stale_application_revision(monkeypatch):
         release.publish("latest", "offline", REGISTRY, SHA)
 
 
-def test_pull_does_not_retag_any_image_when_a_later_verification_fails(monkeypatch):
+@pytest.mark.parametrize("registry", [None, "mirror.example/team"])
+def test_pull_does_not_retag_any_image_when_a_later_verification_fails(monkeypatch, registry):
     value = manifest()
     commands = []
     monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: commands.append(cmd))
@@ -87,8 +95,72 @@ def test_pull_does_not_retag_any_image_when_a_later_verification_fails(monkeypat
         "Config": {"Labels": {"io.cipherops.stack": "latest", "org.opencontainers.image.revision": OTHER}},
     }]))
     with pytest.raises(ValueError, match="verification"):
-        release.pull(value, activate=True)
+        release.pull(value, activate=True, registry=registry)
     assert commands and all(c[1] == "pull" for c in commands)
+
+
+@pytest.mark.parametrize("action", ["pull", "activate"])
+def test_cli_mirror_override_preserves_digests_labels_and_manifest(tmp_path, monkeypatch, action):
+    value = manifest()
+    path = tmp_path / "release.json"
+    release.write(path, value)
+    original = path.read_text()
+    mirror = "mirror.example:5000/team/project"
+    commands = []
+    records = iter(
+        (stack, role, record, profile["pins"])
+        for stack, profile in value["profiles"].items()
+        for role, record in profile["images"].items()
+    )
+    expected = [
+        (f"{mirror}/{release.images.REPOS[role]}@{record['ref'].split('@')[1]}",
+         release.images.ref(role, stack))
+        for stack, profile in value["profiles"].items()
+        for role, record in profile["images"].items()
+    ]
+
+    def inspect(*args):
+        stack, role, record, pins = next(records)
+        remote = f"{mirror}/{release.images.REPOS[role]}@{record['ref'].split('@')[1]}"
+        assert args == ("docker", "image", "inspect", remote)
+        labels = {release.images._label_name(k): pins[k] for k in release.images.ROLE_PINS[role]}
+        labels.update({"io.cipherops.stack": stack, "io.cipherops.role": role,
+                       "org.opencontainers.image.revision": record["revision"]})
+        return json.dumps([{"Config": {"Labels": labels}}])
+
+    monkeypatch.setattr(release, "run", inspect)
+    monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: commands.append(cmd))
+    args = ["release.py", action, str(path), "--registry", f"https://{mirror.upper()}/"]
+    if action == "pull":
+        args.append("--activate")
+    monkeypatch.setattr(sys, "argv", args)
+    release.main()
+    pulls = [["docker", "pull", "--platform", "linux/amd64", remote] for remote, _ in expected]
+    tags = [["docker", "tag", remote, local] for remote, local in expected]
+    assert commands == (pulls if action == "pull" else []) + tags
+    assert path.read_text() == original
+
+
+@pytest.mark.parametrize("registry", ["", "https://", "mirror.example/team:latest", "mirror.example/team@sha256:abc",
+                                      "mirror.example/team\nother", "mirror.example/../team"])
+def test_invalid_mirror_namespace_is_rejected_before_docker(monkeypatch, registry):
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: pytest.fail("Docker must not run"))
+    with pytest.raises(ValueError):
+        release.pull(manifest(), registry=registry)
+
+
+def test_missing_mirror_digest_does_not_fall_back_or_activate(monkeypatch):
+    commands = []
+
+    def missing(cmd, **kwargs):
+        commands.append(cmd)
+        raise subprocess.CalledProcessError(1, cmd)
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    with pytest.raises(subprocess.CalledProcessError):
+        release.pull(manifest(), activate=True, registry="mirror.example/team")
+    assert len(commands) == 1
+    assert commands[0][1] == "pull" and commands[0][-1].startswith("mirror.example/team/")
 
 
 spec = importlib.util.spec_from_file_location("node_update", ROOT / "deploy/aws/update.py")
@@ -144,7 +216,8 @@ def test_failed_activation_restores_code_environment_and_images(tmp_path, monkey
     old_venv.mkdir()
     (repo / ".venv").symlink_to(old_venv)
     config = tmp_path / "node.json"
-    config.write_text(json.dumps({"user": "ec2-user", "repository": "org/repo", "registry": REGISTRY}))
+    mirror = "mirror.example/team"
+    config.write_text(json.dumps({"user": "ec2-user", "repository": "org/repo", "registry": mirror}))
     previous = manifest()
     (state / "current-release.json").write_text(json.dumps(previous))
     next_release = {**previous, "revision": OTHER}
@@ -174,6 +247,9 @@ def test_failed_activation_restores_code_environment_and_images(tmp_path, monkey
     assert ("git", "-C", str(repo), "checkout", "--detach", SHA) in commands
     assert linked[-1] == old_venv
     assert any(c[:3] == ("docker", "tag", "sha256:previous") for c in commands)
+    image_commands = [c for c in commands if any(str(arg).endswith("/scripts/release.py") for arg in c)]
+    assert [c[3] for c in image_commands] == ["pull", "activate"]
+    assert all(c[-2:] == ("--registry", mirror) for c in image_commands)
     assert json.loads((state / "current-release.json").read_text()) == previous
     assert not (state / "maintenance").exists()
 

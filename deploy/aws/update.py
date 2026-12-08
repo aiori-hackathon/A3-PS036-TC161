@@ -105,8 +105,6 @@ def update(revision: str) -> None:
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
     user = config["user"]
     manifest = published_release(config["repository"], revision)
-    if manifest["registry"] != config["registry"]:
-        raise ValueError("Release registry differs from node configuration")
     if command("git", "-C", str(REPO), "status", "--porcelain", "--untracked-files=no", user=user, capture=True):
         raise RuntimeError("Checkout has local changes; preserve them before deploying")
     previous = json.loads((STATE / "current-release.json").read_text(encoding="utf-8"))
@@ -137,7 +135,8 @@ def update(revision: str) -> None:
         command("python3.12", "-m", "venv", str(venv), user=user)
         command(str(venv / "bin/python"), "-m", "pip", "install", "-r",
                 str(candidate / "requirements-dashboard.txt"), user=user)
-        command("python3.12", "-B", str(candidate / "scripts/release.py"), "pull", str(pending))
+        command("python3.12", "-B", str(candidate / "scripts/release.py"), "pull", str(pending),
+                "--registry", config["registry"])
         for stack, profile in previous["profiles"].items():
             for role, record in profile["images"].items():
                 repository = record["ref"].split("@")[0].rsplit("/", 1)[1]
@@ -162,7 +161,8 @@ def update(revision: str) -> None:
         activated = True
         command("git", "-C", str(REPO), "checkout", "--detach", sha, user=user)
         link_venv(venv)
-        command("python3.12", "-B", str(REPO / "scripts/release.py"), "activate", str(pending))
+        command("python3.12", "-B", str(REPO / "scripts/release.py"), "activate", str(pending),
+                "--registry", config["registry"])
         for unit in stopped:
             command("systemctl", "start", unit)
         if "cipherops-dashboard" in stopped:

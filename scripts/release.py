@@ -14,6 +14,7 @@ from live_lab import images
 
 SHA = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+REGISTRY = re.compile(r"[a-z0-9.-]+(?::[0-9]+)?/[a-z0-9._/-]+")
 ROOT = images.REPO
 
 
@@ -33,11 +34,23 @@ def revision() -> str:
     return run("git", "-C", str(ROOT), "rev-parse", "HEAD")
 
 
+def registry_namespace(value: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Registry namespace must not be empty")
+    try:
+        registry = images.normalize_registry(value).lower()
+    except RuntimeError as error:
+        raise ValueError(f"Invalid registry namespace: {value}") from error
+    if not REGISTRY.fullmatch(registry) or any(p in ("", ".", "..") for p in registry.split("/")):
+        raise ValueError(f"Invalid registry namespace: {value}")
+    return registry
+
+
 def validate(manifest: dict) -> None:
     if manifest.get("schema") != 1 or not SHA.fullmatch(manifest.get("revision", "")):
         raise ValueError("Invalid release schema or code revision")
     registry = manifest.get("registry", "")
-    if not re.fullmatch(r"[a-z0-9.-]+(?::[0-9]+)?/[a-z0-9._/-]+", registry):
+    if registry_namespace(registry) != registry:
         raise ValueError("Invalid release registry namespace")
     profiles = manifest.get("profiles")
     expected_profiles = {p.stem for p in (images.ECO / "stacks").glob("*.env")}
@@ -109,12 +122,14 @@ def publish(stack: str, mode: str, registry: str, sha: str) -> dict:
             "profiles": {stack: {"pins": images.read_pins(stack), "images": records}}}
 
 
-def pull(manifest: dict, *, activate: bool = False, download: bool = True) -> None:
+def pull(manifest: dict, *, activate: bool = False, download: bool = True,
+         registry: str | None = None) -> None:
     validate(manifest)
+    target_registry = registry_namespace(registry) if registry is not None else manifest["registry"]
     pending = []
     for stack, profile in manifest["profiles"].items():
         for role, record in profile["images"].items():
-            remote = record["ref"]
+            remote = f"{target_registry}/{images.REPOS[role]}@{record['ref'].split('@', 1)[1]}"
             if download:
                 subprocess.run(["docker", "pull", "--platform", "linux/amd64", remote], check=True)
             info = json.loads(run("docker", "image", "inspect", remote))[0]
@@ -148,18 +163,20 @@ def main() -> None:
     p = sub.add_parser("pull")
     p.add_argument("manifest", type=Path)
     p.add_argument("--activate", action="store_true")
+    p.add_argument("--registry", help="Pull identical digests from this mirror namespace")
     p = sub.add_parser("activate")
     p.add_argument("manifest", type=Path)
+    p.add_argument("--registry", help="Use verified local images pulled from this mirror namespace")
     args = parser.parse_args()
     if args.action == "plan":
         previous = read(args.previous) if args.previous else None
         changed = run("git", "-C", str(ROOT), "diff", "--name-only",
                       previous["revision"], revision()).splitlines() if previous else []
-        write(args.output, plan(previous, changed, images.normalize_registry(args.registry), revision()))
+        write(args.output, plan(previous, changed, registry_namespace(args.registry), revision()))
     elif args.action == "publish":
         if run("git", "-C", str(ROOT), "status", "--porcelain"):
             raise ValueError("Refusing to publish from a modified checkout")
-        result = publish(args.stack, args.mode, images.normalize_registry(args.registry), revision())
+        result = publish(args.stack, args.mode, registry_namespace(args.registry), revision())
         if args.output:
             write(args.output, result)
         else:
@@ -182,9 +199,9 @@ def main() -> None:
         validate(result)
         write(args.output, result)
     elif args.action == "pull":
-        pull(read(args.manifest), activate=args.activate)
+        pull(read(args.manifest), activate=args.activate, registry=args.registry)
     else:
-        pull(read(args.manifest), activate=True, download=False)
+        pull(read(args.manifest), activate=True, download=False, registry=args.registry)
 
 
 if __name__ == "__main__":
