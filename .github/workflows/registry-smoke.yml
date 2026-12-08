@@ -48,5 +48,5 @@ jobs:
           OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
-          gh api "orgs/$OWNER/packages/container/cipherops-registry-smoke-a3-ps036-tc161" \
+          gh api "users/$OWNER/packages/container/cipherops-registry-smoke-a3-ps036-tc161" \
             --jq '{name,visibility,html_url}' | tee -a "$GITHUB_STEP_SUMMARY"
