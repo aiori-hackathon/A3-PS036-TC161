@@ -144,6 +144,14 @@ def test_an_empty_registry_is_refused():
         images.normalize_registry("  ")
 
 
+def test_managed_nodes_refuse_mutable_builds_and_pulls(monkeypatch):
+    monkeypatch.setenv("CIPHEROPS_MANAGED_NODE", "1")
+    with pytest.raises(RuntimeError, match="SSM update"):
+        images.build_command("latest", "offline")
+    with pytest.raises(RuntimeError, match="SSM update"):
+        images.pull_commands("ghcr.io/hackchamp25", "draft06", "simulated")
+
+
 def test_lab_status_asks_docker_once_and_tells_labs_apart(monkeypatch, tmp_path):
     from types import SimpleNamespace
 

@@ -32,7 +32,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 ECO = REPO / "ecosystem"
 BUILD_FILE = REPO / "docker" / "build.yml"
-DEFAULT_REGISTRY = os.environ.get("CIPHEROPS_REGISTRY", "ghcr.io/hackchamp25")
+DEFAULT_REGISTRY = os.environ.get("CIPHEROPS_REGISTRY", "ghcr.io/aiori-hackathon")
 # The offline harness needs the stack whose liboqs has the FIPS 205 SLH-DSA names (see scripts/run_benchmark.sh), so its
 # image exists for this stack only; the lab images exist for every stack.
 OFFLINE_STACK = "latest"
@@ -191,6 +191,8 @@ def check(role: str, stack: str, info: dict | None, pins: dict[str, str]) -> Ima
     if observed_stack and observed_stack != stack:
         st.problems.append(f"built for stack {observed_stack}, not {stack}")
     unknown = []
+    if not observed_stack:
+        unknown.append("STACK")
     for key in ROLE_PINS[role]:
         expected = pins.get(key, "")
         seen = labels.get(_label_name(key)) or env.get(ENV_PREFIX[role] + key, "")
@@ -242,6 +244,8 @@ def _roles_or_raise(stack: str, mode: str) -> tuple[str, ...]:
 
 def build_command(stack: str, mode: str = "all") -> list[str]:
     """``docker compose build`` for the roles of ``mode``; the shared OpenSSL/liboqs/MTL layers are built once."""
+    if os.environ.get("CIPHEROPS_MANAGED_NODE") == "1":
+        raise RuntimeError("This node uses published releases. Refresh code and images through its scoped SSM update document.")
     roles = _roles_or_raise(stack, mode)
     env_file = ECO / "stacks" / f"{stack}.env"
     if not env_file.is_file():
@@ -257,6 +261,8 @@ def pull_plan(registry: str, stack: str, mode: str = "all") -> list[tuple[str, s
 
 
 def pull_commands(registry: str, stack: str, mode: str = "all") -> list[list[str]]:
+    if os.environ.get("CIPHEROPS_MANAGED_NODE") == "1":
+        raise RuntimeError("This node uses published releases. Refresh code and images through its scoped SSM update document.")
     cmds: list[list[str]] = []
     for remote, local in pull_plan(registry, stack, mode):
         cmds.append(["docker", "pull", remote])

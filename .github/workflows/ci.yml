@@ -1,8 +1,9 @@
 name: ci
 
-# Manual only (Actions tab -> ci -> Run workflow): the checks take a few minutes and should not run on every push.
 on:
+  pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -30,9 +31,12 @@ jobs:
           python-version: "3.12"
       - run: pip install cfn-lint
       - name: Lint the CloudFormation template
-        run: cfn-lint deploy/aws/cipherops-node.yaml
-      - name: Check the bootstrap script
-        run: bash -n deploy/aws/bootstrap.sh
+        run: cfn-lint deploy/aws/*.yaml
+      - name: Check the deployment scripts
+        run: |
+          for script in deploy/aws/*.sh scripts/publish_images.sh; do
+            bash -n "$script"
+          done
 
   docker:
     runs-on: ubuntu-latest
@@ -46,12 +50,9 @@ jobs:
             docker compose -f docker/build.yml --env-file "$env" config --quiet
             docker compose -f docker/compose.yml --env-file "$env" config --quiet
           done
-      # Checks the Dockerfile of every target without building it (the full build takes tens of minutes).
+      # Compose reads dotenv values itself; the descriptive fields are not shell assignments.
       - name: Lint the Dockerfile targets
         run: |
-          set -a; . ecosystem/stacks/latest.env; set +a
-          for target in bench nsd unbound tools; do
-            docker buildx build --check -f docker/Dockerfile --target "$target" \
-              --build-arg STACK --build-arg OPENSSL_TAG --build-arg LIBOQS_TAG --build-arg MTL_COMMIT \
-              --build-arg LDNS_COMMIT --build-arg NSD_COMMIT --build-arg UNBOUND_COMMIT .
+          for env in ecosystem/stacks/*.env; do
+            docker compose -f docker/build.yml --env-file "$env" build --check
           done

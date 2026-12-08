@@ -1,5 +1,6 @@
 """The AWS template and bootstrap script: they parse, and the properties that keep the node private stay true. No AWS."""
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -31,7 +32,8 @@ def template():
 
 
 def test_the_bootstrap_script_is_valid_bash():
-    assert subprocess.run(["bash", "-n", str(AWS / "bootstrap.sh")]).returncode == 0
+    for script in [*AWS.glob("*.sh"), ROOT / "scripts/publish_images.sh"]:
+        assert subprocess.run(["bash", "-n", str(script)]).returncode == 0
 
 
 def test_one_instance_runs_both_tracks_and_signals_the_stack(template):
@@ -67,6 +69,46 @@ def test_the_template_deploys_main_and_the_bootstrap_script_is_in_this_tree(temp
 def test_the_dashboard_only_listens_on_localhost():
     text = (AWS / "bootstrap.sh").read_text(encoding="utf-8")
     assert "--server.address 127.0.0.1" in text and "0.0.0.0" not in text
-    assert "scripts/images.py pull --stack latest --mode offline" in text   # the offline image exists for latest only
-    assert "--stack draft06 --mode simulated" in text
-    assert "--stack latest --mode all" not in text   # lab images for latest are not needed, and not in every registry
+    assert "scripts/release.py pull /var/lib/cipherops/current-release.json --activate" in text
+    assert "ExecStartPre=-" not in text
+
+
+def test_bootstrap_waits_for_network_and_selects_an_exact_release(template):
+    node = template["Resources"]["Node"]
+    assert set(node["DependsOn"]) == {"DefaultRoute", "SubnetRouteTableAssociation"}
+    script = node["Properties"]["UserData"]["Fn::Base64"]["Sub"]
+    assert "checkout --detach '${ReleaseRevision}'" in script
+    assert template["Parameters"]["ReleaseRevision"]["AllowedPattern"] == "^[0-9a-f]{40}$"
+    assert "AUTO_UPDATE_ON_BOOT='${AutoUpdateOnBoot}'" in script
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_bootstrap_can_leave_a_candidate_pinned_across_reboots(enabled):
+    text = (AWS / "bootstrap.sh").read_text()
+    start = text.index('if [ "$AUTO_UPDATE_ON_BOOT" = true ]; then')
+    end = text.index("\nfi", start) + len("\nfi")
+    stubs = 'systemctl() { printf "%s\\n" "$*"; }\nlog() { :; }\n'
+    result = subprocess.run(["bash", "-euo", "pipefail", "-c", stubs + text[start:end]],
+                            check=True, text=True, capture_output=True,
+                            env={**os.environ, "AUTO_UPDATE_ON_BOOT": str(enabled).lower()})
+    assert result.stdout.strip() == f"{'enable' if enabled else 'disable'} cipherops-update"
+
+
+def test_node_cannot_delete_archived_results_and_automation_is_scoped(template):
+    policy = template["Resources"]["NodeRole"]["Properties"]["Policies"][0]["PolicyDocument"]
+    actions = set()
+    for statement in policy["Statement"]:
+        value = statement["Action"]
+        actions.update([value] if isinstance(value, str) else value)
+    assert actions == {"s3:ListBucket", "s3:GetObject", "s3:PutObject"}
+    role = template["Resources"]["GitHubDeploymentRole"]["Properties"]
+    trust = role["AssumeRolePolicyDocument"]["Statement"][0]["Condition"]["StringEquals"]
+    assert "token.actions.githubusercontent.com:sub" in trust
+    send = role["Policies"][0]["PolicyDocument"]["Statement"][0]
+    assert len(send["Resource"]) == 2 and send["Action"] == "ssm:SendCommand"
+
+
+def test_archive_survives_node_deletion_and_protects_overwrites():
+    archive = yaml.load((AWS / "results-bucket.yaml").read_text(), Loader=_Loader)["Resources"]["Results"]
+    assert archive["DeletionPolicy"] == archive["UpdateReplacePolicy"] == "Retain"
+    assert archive["Properties"]["VersioningConfiguration"]["Status"] == "Enabled"

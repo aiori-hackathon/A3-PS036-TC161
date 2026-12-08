@@ -1,0 +1,196 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+    tags: ["candidate-*"]
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: "Publishing namespace (empty uses CIPHEROPS_REGISTRY repository variable or ghcr.io/<owner>)"
+        required: false
+        type: string
+
+concurrency:
+  group: cipherops-release-${{ github.ref == 'refs/heads/main' && 'main' || github.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main' || github.ref == format('refs/tags/candidate-{0}', github.sha) || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/ci.yml
+
+  plan:
+    needs: validate
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      has_builds: ${{ steps.plan.outputs.has_builds }}
+      registry: ${{ steps.plan.outputs.registry }}
+      registry_host: ${{ steps.plan.outputs.registry_host }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Reuse the last published image set when its inputs did not change
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CIPHEROPS_REGISTRY: ${{ inputs.registry || vars.CIPHEROPS_REGISTRY || format('ghcr.io/{0}', github.repository_owner) }}
+          CANDIDATE: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          args=()
+          if [ "$CANDIDATE" = false ]; then
+            tag="$(gh api "repos/$GH_REPO/releases?per_page=100" --jq \
+              'map(select(.draft == false and .prerelease == false and (.tag_name | startswith("deploy-")))) | .[0].tag_name // ""')"
+            if [ -n "$tag" ]; then
+              mkdir previous
+              gh release download "$tag" --pattern release.json --dir previous
+              args=(--previous previous/release.json)
+            fi
+          fi
+          python scripts/release.py plan "${args[@]}" --output plan.json
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          plan = json.loads(Path("plan.json").read_text())
+          builds = plan["builds"]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write("matrix=" + json.dumps({"include": builds}) + "\n")
+              out.write("has_builds=" + str(bool(builds)).lower() + "\n")
+              out.write("registry=" + plan["registry"] + "\n")
+              out.write("registry_host=" + plan["registry"].split("/", 1)[0] + "\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-plan
+          path: plan.json
+
+  publish:
+    needs: plan
+    if: needs.plan.outputs.has_builds == 'true'
+    runs-on: ${{ vars.IMAGE_BUILD_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      CIPHEROPS_REGISTRY: ${{ needs.plan.outputs.registry }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: docker/setup-buildx-action@v3
+      - name: Authenticate to the configured registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ needs.plan.outputs.registry_host }}
+          username: ${{ secrets.REGISTRY_USERNAME || github.actor }}
+          password: ${{ secrets.REGISTRY_TOKEN || (needs.plan.outputs.registry_host == 'ghcr.io' && github.token) || '' }}
+      - name: Build and verify this profile
+        env:
+          STACK: ${{ matrix.stack }}
+          VCS_REF: ${{ github.sha }}
+          VCS_URL: ${{ github.server_url }}/${{ github.repository }}
+          DOCKER_DEFAULT_PLATFORM: linux/amd64
+        run: |
+          python scripts/images.py build --stack "$STACK" --mode all
+          if [ "$STACK" = latest ]; then
+            docker run --rm cipherops-bench:latest "python3 -m pytest tests/test_harness.py tests/test_crosscheck.py tests/test_live.py -m harness -q"
+          fi
+          bash scripts/publish_images.sh "$STACK" all --output "image-$STACK.json"
+      - name: Verify the new images can be pulled anonymously
+        env:
+          STACK: ${{ matrix.stack }}
+        run: |
+          mkdir "$RUNNER_TEMP/anonymous-docker"
+          export DOCKER_CONFIG="$RUNNER_TEMP/anonymous-docker"
+          python - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          manifest = json.loads(Path("image-" + os.environ["STACK"] + ".json").read_text())
+          for profile in manifest["profiles"].values():
+              for image in profile["images"].values():
+                  subprocess.run(["docker", "buildx", "imagetools", "inspect", image["ref"]], check=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.stack }}
+          path: image-${{ matrix.stack }}.json
+
+  release:
+    needs: [plan, publish]
+    if: always() && needs.plan.result == 'success' && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-plan
+      - uses: actions/download-artifact@v4
+        if: needs.publish.result == 'success'
+        with:
+          pattern: image-*
+          path: fragments
+          merge-multiple: true
+      - name: Publish the complete deployment manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          mkdir -p fragments
+          python scripts/release.py assemble --plan plan.json --fragments fragments --output release.json
+          if [ "$CANDIDATE" = true ]; then
+            channel=(--prerelease --latest=false)
+          else
+            channel=(--latest)
+          fi
+          gh release create "deploy-$GITHUB_SHA" release.json --target "$GITHUB_SHA" "${channel[@]}" \
+            --title "Node release $GITHUB_SHA" --notes "Validated code and digest-pinned images. See deploy/aws/README.md."
+
+  deploy:
+    needs: release
+    if: github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+      - name: Deploy to a running idle node, or leave the release for its next boot
+        env:
+          INSTANCE: ${{ vars.AWS_INSTANCE_ID }}
+          DOCUMENT: ${{ vars.AWS_UPDATE_DOCUMENT }}
+        run: |
+          : "${INSTANCE:?Set AWS_INSTANCE_ID}"
+          : "${DOCUMENT:?Set AWS_UPDATE_DOCUMENT}"
+          state="$(aws ec2 describe-instances --instance-ids "$INSTANCE" --query 'Reservations[0].Instances[0].State.Name' --output text)"
+          if [ "$state" = stopped ]; then
+            echo "Node stopped: release $GITHUB_SHA awaits boot reconciliation." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$state" = running ]; then
+            python3 deploy/aws/ssm-command.py --instance "$INSTANCE" --document "$DOCUMENT" --revision "$GITHUB_SHA"
+          else
+            echo "Node cannot deploy in state $state" >&2
+            exit 1
+          fi
