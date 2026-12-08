@@ -198,7 +198,7 @@ def status(h: LabHandle) -> dict:
         up = asked.result()
     rows = [r for stack, mode in want for r in images.status(stack, mode, inspect=found.get)]
     out["image_rows"] = [asdict(r) for r in rows]
-    out["images"] = {r.ref: r.state == "ok" for r in rows if r.role in images.MODES["simulated"]}
+    out["images"] = {r.ref: r.state == "ok" for r in rows if r.role in images.roles_for("simulated", h.stack)}
     if not any(r.present for r in rows) and (why := docker_problem()):  # the images look missing, but nobody could look
         return {**out, "docker_problem": why, "other_running": []}
     if h.compose.exists():

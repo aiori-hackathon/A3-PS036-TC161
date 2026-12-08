@@ -82,12 +82,14 @@ with their own AWS login, see [ACCESS.md](deploy/aws/ACCESS.md); for the full ru
 **Locally:**
 
 ```bash
-git clone https://github.com/aiori-hackathon/A3-PS036-TC161.git && cd A3-PS036-TC161
-pip install -r requirements-dashboard.txt                 # Python 3.11+
-streamlit run dashboard/live_lab/app.py                   # the dashboard
-bash scripts/run_benchmark.sh configs/quick.yaml          # or a short offline run from the shell
+git clone --branch main https://github.com/aiori-hackathon/A3-PS036-TC161.git && cd A3-PS036-TC161
+python3.13 -m venv .venv && source .venv/bin/activate     # Python 3.12+
+python -m pip install -r requirements-dashboard.txt
+python -m streamlit run dashboard/live_lab/app.py
 ```
 
+For dashboard and script workflows, including the `ietf127` and PowerDNS testbeds, follow
+[Getting started](docs/getting-started.md).
 Setting `CIPHEROPS_MINIMAL=1` starts a read-only copy of the dashboard, as hosted above. Commands for Linux, macOS and
 Windows PowerShell: [minimal mode](deploy/aws/MINIMAL.md#run-it-locally).
 

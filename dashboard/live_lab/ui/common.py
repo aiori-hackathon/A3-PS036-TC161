@@ -238,7 +238,8 @@ def _status(h: driver.LabHandle) -> dict:
 
 def images_ready(stt: dict, mode: str) -> bool:
     """True when every image ``mode`` needs is on this node and matches the stack profile (read by lab.status)."""
-    rows = [row for row in stt.get("image_rows") or [] if row["role"] in images.MODES[mode]]
+    roles = images.MODES[mode] + (("pdns",) if mode in ("simulated", "all") else ())
+    rows = [row for row in stt.get("image_rows") or [] if row["role"] in roles]
     return bool(rows) and all(row["state"] == "ok" for row in rows)
 
 
