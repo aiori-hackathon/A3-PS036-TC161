@@ -169,3 +169,36 @@ def test_start_launches_the_worker_when_the_image_is_verified(sandbox, monkeypat
     assert launched[0][0] == "live_lab.offline_job" and launched[0][1]["trials"] == 2
     st = json.loads((oj.job_dir() / "status.json").read_text())
     assert st["state"] == "starting" and st["phase"] == "harness"
+
+
+def _custom(**kw):
+    return {**oj.CUSTOM_DEFAULTS, **kw}
+
+
+def test_a_custom_run_uses_the_settings_and_the_full_run_for_the_rest():
+    c = oj.custom_config(_custom(sizes=[2000, 0, 100], trials=2, queries=500))
+    assert [d["n_names"] for d in c["datasets"]] == [100, 2000] and c["trials"] == 2
+    assert c["direct_sign_limit"] == {"100-names": None, "2000-names": 1000}     # 205 RRsets fit, 4005 are capped as in the Full run
+    assert c["wire"]["workload"]["n_queries"] == 500 and c["control"] == "ed25519" and c["evolution"] == oj.CUSTOM_EVOLUTION
+    assert c["seed"] == oj.preset_config("full")["seed"] and c["run_name"] == "custom"
+
+
+def test_a_custom_run_drops_what_its_algorithms_cannot_do():
+    c = oj.custom_config(_custom(modes=["slh-dsa-mtl", "ecdsa-p256"]))
+    assert c["modes"] == ["slh-dsa-mtl", "ecdsa-p256"] and c["control"] is None and "evolution" not in c
+    assert oj.direct_minutes(c) == 0
+    assert "evolution" not in oj.custom_config(_custom(update_test=False))
+
+
+@pytest.mark.parametrize("bad", [dict(sizes=[0, 0, 0]), dict(sizes=[5, 0, 0]), dict(sizes=[30000, 0, 0]),
+                                 dict(trials=0), dict(trials=99), dict(modes=[]), dict(queries=10)])
+def test_a_custom_run_refuses_settings_it_cannot_run(bad):
+    with pytest.raises(ValueError):
+        oj.custom_config(_custom(**bad))
+
+
+def test_a_custom_run_goes_to_the_harness_as_a_config_file(sandbox, monkeypatch):
+    assert oj.harness_command("custom", None, oj.CUSTOM_CONFIG).endswith(f"--config {oj.CUSTOM_CONFIG}")
+    (sandbox / "results" / "runs").mkdir(parents=True)
+    code, calls, _ = _run(sandbox, monkeypatch, [(["done\n"], 0)], preset="custom", config=oj.CUSTOM_CONFIG)
+    assert code == 0 and calls[0][-1].endswith(f"--config {oj.CUSTOM_CONFIG}")

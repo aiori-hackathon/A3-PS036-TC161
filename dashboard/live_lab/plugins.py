@@ -45,7 +45,7 @@ PIN_KEYS = (
 AIORI_NOTE = (
     "AIORI / IMN can treat each stack profile as a job input: pass ``ecosystem/stacks/<name>.env``, "
     "build or pull the four images, run prepare/suite, ingest ``suite.json`` and CSV. "
-    "Custom stacks from GitHub pins use the same contract as draft06 and latest."
+    "Custom builds use the same contract as draft06 and latest."
 )
 
 
@@ -148,7 +148,7 @@ def write_stack_env(
     when = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     lines = [
         f"# Custom stack created by CipherOps Adoption ({when}).",
-        "# Verisign-compatible layout: MTL + mtl-mode-ldns / nsd / unbound at the commits below.",
+        "# Custom build: MTL library and MTL-mode ldns, NSD and Unbound at the commits below.",
         f"STACK={stack}",
         f"OPENSSL_TAG={merged['OPENSSL_TAG']}",
         f"LIBOQS_TAG={merged['LIBOQS_TAG']}",

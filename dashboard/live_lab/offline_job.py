@@ -35,8 +35,20 @@ PRESETS = {
     "quick": {"config": "configs/quick.yaml", "title": "Quick check", "note": "sizes 20, 60, 200 names · 3 trials"},
     "full": {"config": "configs/scenarios.yaml", "title": "Full run",
              "note": "sizes 50, 500, 5,000 names · repeated trials (long)"},
+    "custom": {"config": "configs/scenarios.yaml", "title": "Custom",
+               "note": "your own zone sizes, trials, algorithms and queries"},
 }
 STEP_RE = re.compile(r"STEP\s+(\d+)/(\d+)\s+(.*)")
+# Custom run: the Full run's config with the user's settings, written where the container can read it (results is mounted).
+CUSTOM_CONFIG = "results/.cipherops-custom-config.yaml"
+MODES = ("slh-dsa-mtl", "slh-dsa", "ed25519", "ecdsa-p256", "rsa-2048")
+MIN_NAMES, MAX_NAMES, MAX_SIZES = 10, 20_000, 3
+MAX_TRIALS, MIN_QUERIES, MAX_QUERIES = 20, 100, 5000
+DIRECT_CAP = 1000                 # RRsets that direct SLH-DSA signs per zone and trial; the rest is extrapolated
+SLH_DSA_S = 0.6                   # about one direct SLH-DSA-SHA2-128s signature on one core
+# The changing-zone test of the Quick check: small enough for small zones and short runs.
+CUSTOM_EVOLUTION = {"k": [1, 10], "rounds": [4, 4], "ages": [0, 1, 2]}
+CUSTOM_DEFAULTS = {"sizes": [50, 500, 0], "trials": 3, "modes": list(MODES), "queries": 300, "update_test": True}
 # Written inside the container (results is a bind mount) so the page can see the stage
 # without waiting for Docker to flush the container's stdout.
 CONTAINER_PROGRESS = "/work/results/.cipherops-progress.json"
@@ -165,8 +177,62 @@ def run_ids() -> set[str]:
     return {p.name for p in runs.iterdir() if p.is_dir()} if runs.is_dir() else set()
 
 
-def start(preset: str, *, trials: int | None = None, stack: str = OFFLINE_STACK) -> None:
-    """Launch the harness as a detached worker. Returns at once."""
+def preset_config(preset: str) -> dict:
+    import yaml
+    return yaml.safe_load((ROOT / PRESETS[preset]["config"]).read_text(encoding="utf-8"))
+
+
+def custom_config(settings: dict) -> dict:
+    """The config of a Custom run. ``settings``: sizes (up to three numbers of names, 0 = not used), trials, modes,
+    queries (per run of the wire model), update_test. Raises ValueError with a plain message.
+
+    Everything else is as in the Full run. A zone of n names has 2n + 5 RRsets; direct SLH-DSA signs at most
+    DIRECT_CAP of them per zone and trial, and the rest is extrapolated, as in the Full run."""
+    sizes = sorted({int(n) for n in settings.get("sizes") or [] if int(n or 0) > 0})
+    if not sizes:
+        raise ValueError("Enter at least one zone size.")
+    if len(sizes) > MAX_SIZES:
+        raise ValueError(f"Choose at most {MAX_SIZES} zone sizes.")
+    if sizes[0] < MIN_NAMES or sizes[-1] > MAX_NAMES:
+        raise ValueError(f"Each zone size must be between {MIN_NAMES} and {MAX_NAMES:,} names.")
+    trials = int(settings.get("trials") or 0)
+    if not 1 <= trials <= MAX_TRIALS:
+        raise ValueError(f"Trials must be between 1 and {MAX_TRIALS}.")
+    modes = [m for m in MODES if m in set(settings.get("modes") or [])]
+    if not modes:
+        raise ValueError("Choose at least one algorithm.")
+    queries = int(settings.get("queries") or 0)
+    if not MIN_QUERIES <= queries <= MAX_QUERIES:
+        raise ValueError(f"Queries per run must be between {MIN_QUERIES} and {MAX_QUERIES:,}.")
+    cfg = preset_config("custom")
+    cfg["run_name"] = "custom"
+    cfg["trials"] = trials
+    cfg["modes"] = modes
+    cfg["control"] = "ed25519" if "ed25519" in modes else None     # the noise check needs its own copy of Ed25519
+    cfg["datasets"] = [{"name": f"{n}-names", "n_names": n} for n in sizes]
+    cfg["direct_sign_limit"] = {f"{n}-names": (DIRECT_CAP if 2 * n + 5 > DIRECT_CAP else None) for n in sizes}
+    cfg["full_verify_sample"] = min(int(cfg.get("full_verify_sample") or 64), 2 * sizes[0] + 5)
+    cfg.setdefault("wire", {}).setdefault("workload", {})["n_queries"] = queries
+    if settings.get("update_test") and {"slh-dsa", "slh-dsa-mtl"} <= set(modes):
+        cfg["evolution"] = dict(CUSTOM_EVOLUTION)
+    else:
+        cfg.pop("evolution", None)
+    return cfg
+
+
+def direct_minutes(cfg: dict) -> float:
+    """About how long direct SLH-DSA alone signs in a run, in minutes (0 without it). The rest is much faster."""
+    if "slh-dsa" not in cfg["modes"]:
+        return 0.0
+    signed = [min(2 * d["n_names"] + 5, cfg["direct_sign_limit"].get(d["name"]) or 10**9) for d in cfg["datasets"]]
+    ev = cfg.get("evolution") or {}
+    per_trial = sum(signed) + sum(k * n for k, n in zip(ev.get("k", []), ev.get("rounds", [])))
+    warm_up = int(cfg.get("warmup_trials") or 0) * min(signed)        # the warm-up runs on the smallest zone only
+    return (int(cfg["trials"]) * per_trial + warm_up) * SLH_DSA_S / 60
+
+
+def start(preset: str, *, trials: int | None = None, stack: str = OFFLINE_STACK, custom: dict | None = None) -> None:
+    """Launch the harness as a detached worker. Returns at once. ``custom``: the settings of a Custom run."""
     _minimal.refuse('Starting an offline benchmark')
     if preset not in PRESETS:
         raise RuntimeError(f"unknown preset {preset!r}")
@@ -182,11 +248,18 @@ def start(preset: str, *, trials: int | None = None, stack: str = OFFLINE_STACK)
     rows = images.status(stack, "offline")
     if not images.ready(rows):
         raise images.ImagesNotReady(images.explain(rows, "offline"))
+    config = None
+    if preset == "custom":
+        import yaml
+        text = yaml.safe_dump(custom_config(custom or CUSTOM_DEFAULTS), sort_keys=False)
+        (ROOT / CUSTOM_CONFIG).parent.mkdir(parents=True, exist_ok=True)
+        (ROOT / CUSTOM_CONFIG).write_text(text, encoding="utf-8")
+        config = CUSTOM_CONFIG
     d = job_dir()
     d.mkdir(parents=True, exist_ok=True)
     (d / "progress.log").write_text("", encoding="utf-8")
     clear_progress()
-    params = {"preset": preset, "stack": stack, "trials": trials, "started": time.time()}
+    params = {"preset": preset, "stack": stack, "trials": trials, "started": time.time(), "config": config}
     jb.write_status(d, {"state": "starting", "preset": preset, "stack": stack, "started": params["started"],
                         "phase": "harness", "step": "Starting the harness", "done": 0, "total": HARNESS_STAGES})
     jb.spawn_worker("live_lab.offline_job", d, params)
@@ -214,9 +287,9 @@ def compose_base(stack: str) -> list[str]:
             "-f", str(ROOT / "docker" / "compose.yml")]
 
 
-def harness_command(preset: str, trials: int | None) -> str:
+def harness_command(preset: str, trials: int | None, config: str | None = None) -> str:
     """The command run inside the container (one string, as ``scripts/run_benchmark.sh`` passes it)."""
-    cmd = f"python3 -m cipherops.runner run --config {PRESETS[preset]['config']}"
+    cmd = f"python3 -m cipherops.runner run --config {config or PRESETS[preset]['config']}"
     return cmd + (f" --trials {int(trials)}" if trials else "")
 
 
@@ -286,7 +359,7 @@ def run(params: dict, *, popen=subprocess.Popen) -> int:
                 "run", "--rm", "-T", "--name", CONTAINER,
                 "-e", "PYTHONUNBUFFERED=1",
                 "-e", f"CIPHEROPS_PROGRESS_FILE={CONTAINER_PROGRESS}",
-                "bench", harness_command(preset, params.get("trials")),
+                "bench", harness_command(preset, params.get("trials"), params.get("config")),
             ], env)
     except SystemExit:
         raise

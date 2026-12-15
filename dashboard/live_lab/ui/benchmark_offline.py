@@ -30,15 +30,24 @@ def _sidebar_bench_offline(h: driver.LabHandle, stt: dict) -> None:
     preset = sb(st.sidebar.radio, "offline_preset", "quick", "Run size", options=list(offline_job.PRESETS),
                 format_func=lambda k: f"{offline_job.PRESETS[k]['title']} · {offline_job.PRESETS[k]['note']}",
                 help="Quick check: small zones and few runs, to see the pipeline work. Full run: the three zone "
-                     "sizes with enough runs for tight confidence intervals; it takes much longer.")
+                     "sizes with enough runs for tight confidence intervals; it takes much longer. Custom: you "
+                     "choose the zone sizes, trials, algorithms and queries.")
+    custom, size_error = None, ""
+    if preset == "custom":
+        custom = _custom_settings()
+        try:
+            offline_job.custom_config(custom)
+        except ValueError as e:
+            size_error = str(e)
+            st.sidebar.error(size_error)
     problem = offline_image_problem(stt)
     busy = bool(suite_mod.running_suite() or image_job.is_running() or driver.active_prepare_tags())
     if busy:
         st.sidebar.warning("A DNS testbed benchmark, image build or pull, or signing job is running. Wait for it to finish.")
     if st.sidebar.button("Run offline benchmark", key="btn_offline", type="primary", width="stretch",
-                         disabled=offline_job.is_running() or busy or bool(problem)):
+                         disabled=offline_job.is_running() or busy or bool(problem) or bool(size_error)):
         try:
-            offline_job.start(preset)
+            offline_job.start(preset, custom=custom)
             activity("step", f"Offline benchmark started · {offline_job.PRESETS[preset]['title']}", phase="run",
                      source="offline", h=h)
         except Exception as e:  # noqa: BLE001
@@ -49,14 +58,49 @@ def _sidebar_bench_offline(h: driver.LabHandle, stt: dict) -> None:
         st.rerun()
 
 
+def _custom_settings() -> dict:
+    """The Custom run's settings, as boxes in the sidebar. Each value is kept across pages like the other choices."""
+    d = offline_job.CUSTOM_DEFAULTS
+    st.sidebar.markdown("**Zone sizes** (number of names)")
+    cols = st.sidebar.columns(offline_job.MAX_SIZES)
+    sizes = [sb(c.number_input, f"offline_size_{i + 1}", d["sizes"][i], f"Zone {i + 1}", min_value=0,
+                max_value=offline_job.MAX_NAMES, step=10,
+                help=f"{offline_job.MIN_NAMES} to {offline_job.MAX_NAMES:,} names, or 0 to leave this zone out. "
+                     "A zone of n names has 2n + 5 record sets.")
+             for i, c in enumerate(cols)]
+    trials = sb(st.sidebar.number_input, "offline_trials", d["trials"], "Trials", min_value=1,
+                max_value=offline_job.MAX_TRIALS, step=1,
+                help="How often every measurement is repeated. More trials give tighter confidence intervals and "
+                     "take longer. One extra warm-up trial runs first and is not counted.")
+    modes = sb(st.sidebar.multiselect, "offline_modes", d["modes"], "Algorithms", options=list(offline_job.MODES),
+               format_func=compare_hub.short,
+               help="Direct SLH-DSA is by far the slowest. The noise check needs Ed25519, and the changing-zone "
+                    "test needs both SLH-DSA and SLH-DSA in MTL mode.")
+    queries = sb(st.sidebar.number_input, "offline_queries", d["queries"], "Queries per run",
+                 min_value=offline_job.MIN_QUERIES, max_value=offline_job.MAX_QUERIES, step=100,
+                 help="Lookups in the model of a resolver that turns the signatures into traffic and cache sizes.")
+    update = sb(st.sidebar.toggle, "offline_update_test", d["update_test"], "Changing-zone test",
+                help="Also measure a zone that changes: 1 and 10 record sets per round, 4 rounds each.")
+    return {"sizes": sizes, "trials": trials, "modes": modes, "queries": queries, "update_test": update}
+
+
 def _offline_plan(preset: str) -> None:
-    import yaml
     path = ROOT / offline_job.PRESETS[preset]["config"]
     try:
-        conf = yaml.safe_load(path.read_text(encoding="utf-8"))
+        conf = offline_job.preset_config(preset)
     except (OSError, ValueError):
         st.warning(f"Cannot read {path.name}.")
         return
+    if preset == "custom":
+        d = offline_job.CUSTOM_DEFAULTS
+        try:
+            conf = offline_job.custom_config({
+                "sizes": [cfg(f"offline_size_{i + 1}", d["sizes"][i]) for i in range(offline_job.MAX_SIZES)],
+                "trials": cfg("offline_trials", d["trials"]), "modes": cfg("offline_modes", d["modes"]),
+                "queries": cfg("offline_queries", d["queries"]), "update_test": cfg("offline_update_test", d["update_test"])})
+        except ValueError as e:
+            st.warning(f"The Custom settings in the sidebar are not complete: {e}")
+            return
     with box("offline_plan"):
         st.markdown(f"**Planned run · {offline_job.PRESETS[preset]['title']}**")
         a = st.columns(4)
@@ -67,7 +111,10 @@ def _offline_plan(preset: str) -> None:
                     help=gl.tip("queries_per_run"))
         st.caption("Zone sizes (names): " + ", ".join(f"{d['n_names']:,}" for d in conf.get("datasets", [])) +
                    " · Algorithms: " + ", ".join(compare_hub.short(m) for m in conf.get("modes", [])) +
-                   f" · Noise-check control: {compare_hub.short(conf.get('control', '—'))} · Config `{path.name}`")
+                   f" · Noise-check control: {compare_hub.short(conf.get('control') or '—')} · "
+                   + ("Your settings, the rest as in the Full run" if preset == "custom" else f"Config `{path.name}`"))
+        if preset == "custom" and (minutes := offline_job.direct_minutes(conf)) >= 1:
+            st.caption(f"Direct SLH-DSA alone takes about {minutes:.0f} minutes (about 0.6 seconds per signature, the rest of the run is much faster).")
 
 
 @st.fragment(run_every=3)
