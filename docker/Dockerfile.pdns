@@ -13,10 +13,14 @@ COPY docker/pdns-entrypoint.sh /usr/local/bin/pdns-entrypoint.sh
 RUN chmod +x /usr/local/bin/pdns-entrypoint.sh
 
 ARG STACK
+ARG VCS_REF=unknown
+ARG VCS_URL=
 ENV ECO_STACK=${STACK}
 LABEL io.cipherops.role="pdns" \
       io.cipherops.stack="${STACK}" \
-      io.cipherops.auth-backend="powerdns"
+      io.cipherops.auth-backend="powerdns" \
+      org.opencontainers.image.source="${VCS_URL}" \
+      org.opencontainers.image.revision="${VCS_REF}"
 
 # Entrypoint creates bind-dnssec-db and marks zones PRESIGNED so RRSIGs in the
 # ldns-signed zone files are actually served (otherwise Auth strips them).

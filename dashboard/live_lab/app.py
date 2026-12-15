@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import importlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -53,6 +54,11 @@ doctor = importlib.reload(doctor)
 bot = importlib.reload(bot)  # after everything it reads results with
 
 st.set_page_config(page_title="CipherOps · MTL DNSSEC Lab", layout="wide", page_icon="🛰️")
+
+maintenance_file = os.environ.get("CIPHEROPS_MAINTENANCE_FILE")
+if maintenance_file and Path(maintenance_file).exists():
+    st.warning("Node maintenance is in progress. Reload after the deployment completes.")
+    st.stop()
 
 from live_lab.ui import (  # noqa: E402
     activity, adopt, benchmark_offline, benchmark_simulated, common, compare_page, dock, hero, home,

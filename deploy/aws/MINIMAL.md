@@ -1,7 +1,7 @@
-# Minimal mode: a read-only dashboard for evaluators
+# Minimal mode: a read-mostly dashboard for evaluators
 
-Minimal mode is a second copy of the dashboard that lets visitors explore a running CipherOps node without being able to
-change it. The team's own dashboard and the lab keep running as they are. The team's instance is at
+Minimal mode is a second copy of the dashboard with restricted controls. Algorithm switching can restart the shared lab,
+so it is read-mostly, not strictly read-only. The team's own dashboard stays separate. The team's instance is at
 **https://eval.cipherops.stream**.
 
 ## What visitors can and cannot do

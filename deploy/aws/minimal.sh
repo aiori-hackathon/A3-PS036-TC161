@@ -130,11 +130,14 @@ User=$RUN_USER
 SupplementaryGroups=docker
 WorkingDirectory=$REPO_DIR
 Environment=CIPHEROPS_MINIMAL=1
+Environment=CIPHEROPS_MANAGED_NODE=1
+Environment=CIPHEROPS_MAINTENANCE_FILE=/var/lib/cipherops/maintenance
 Environment=STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
 EnvironmentFile=-$ENV_FILE
 ExecStart=$REPO_DIR/.venv/bin/python -m streamlit run dashboard/live_lab/app.py --server.address 127.0.0.1 --server.port $PORT --server.headless true --server.fileWatcherType none --server.maxUploadSize 1
 Restart=always
 RestartSec=5
+KillMode=process
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=full

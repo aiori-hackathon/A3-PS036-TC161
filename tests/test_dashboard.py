@@ -30,6 +30,16 @@ def test_page_renders_without_exceptions(tile):
     assert not at.exception, [e.message for e in at.exception]
 
 
+def test_maintenance_blocks_controls_until_activation_finishes(tmp_path, monkeypatch):
+    marker = tmp_path / "maintenance"
+    marker.write_text("Activating a release")
+    monkeypatch.setenv("CIPHEROPS_MAINTENANCE_FILE", str(marker))
+    at = _run("offline", "run")
+    assert not at.exception
+    assert any("maintenance" in warning.value for warning in at.warning)
+    assert not at.button
+
+
 @pytest.mark.parametrize("tile,step", [
     ("offline", "run"), ("offline", "results"),
     ("simulated", "live"), ("simulated", "benchmark"),
