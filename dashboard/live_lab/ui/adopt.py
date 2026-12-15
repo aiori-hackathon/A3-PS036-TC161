@@ -12,7 +12,7 @@ def sidebar_adopt(h, stt: dict) -> None:  # noqa: ARG001
     _sidebar_brand("adopt")
     st.sidebar.markdown("### Adoption")
     _hint(
-        "Each lane is a ready-made path: Verisign MTL mode, PowerDNS auth, or custom pins. "
+        "Each lane is a ready-made path: Verisign MTL mode, PowerDNS auth, or your own custom build. "
         f"Build its images, then open Live lab or Benchmark. "
         f"Default lab version: **{driver.stack_label(driver.DEFAULT_STACK)}**."
     )
@@ -165,12 +165,19 @@ def _lanes_tab(h) -> None:  # noqa: ARG001
 @st.fragment          # picking another version refills the form at once, without checking every lane's images again
 def _pins_tab() -> None:
     if minimal.enabled():
-        st.warning("Minimal mode is read-only. Deploy a full copy to create custom pin stacks.")
+        st.warning("Minimal mode is read-only. Deploy a full copy to create a custom build.")
         return
     st.markdown(
-        "Advanced: Verisign-compatible **GitHub pins** (MTL + mtl-mode ldns/nsd/unbound). "
-        "Creates a custom stack that shows up as its own lane. "
-        "For PowerDNS auth use the **powerdns-slh-mtl** lane (AUTH_BACKEND), not these NSD URL fields."
+        "Build the lab from your own versions of the code, for example a fork with a fix. The build downloads "
+        "**OpenSSL** and **liboqs** at the versions you enter, and the **MTL library**, **ldns**, **NSD**, and "
+        "**Unbound** from the repositories and commits you enter, and compiles them into the lab images. "
+        "The result shows up as its own lane."
+    )
+    st.caption(
+        "The build steps are written for Verisign's MTL-mode versions of ldns, NSD, and Unbound, so a repository "
+        "must keep their structure. Other DNS software (BIND, Knot, PowerDNS) cannot be built here: it has no MTL "
+        "support, and its build steps are different. PowerDNS has its own lane, in which it serves zones that ldns "
+        "has signed."
     )
     bases = [s for s in driver.STACK_CHOICES if plugins.read_pins(s)]
     base = st.selectbox("Start from", bases, format_func=driver.stack_label, key="adopt_base",
@@ -180,17 +187,28 @@ def _pins_tab() -> None:
         name = st.text_input("Stack name", placeholder="my-mtl-fork")
         c_os, c_oqs = st.columns(2)
         with c_os:
-            openssl = st.text_input("OPENSSL_TAG", value=d["OPENSSL_TAG"])
+            openssl = st.text_input("OPENSSL_TAG", value=d["OPENSSL_TAG"],
+                                    help="Release of OpenSSL to download from github.com/openssl/openssl and compile. "
+                                         "It provides the classical algorithms, such as ECDSA and RSA.")
         with c_oqs:
-            liboqs = st.text_input("LIBOQS_TAG", value=d["LIBOQS_TAG"])
+            liboqs = st.text_input("LIBOQS_TAG", value=d["LIBOQS_TAG"],
+                                   help="Release of liboqs to download from github.com/open-quantum-safe/liboqs and "
+                                        "compile. It provides SLH-DSA and ML-DSA. It must suit the MTL library: "
+                                        "MTL 1.2.0 needs liboqs 0.14.0.")
         st.markdown("##### Repositories and commits")
-        mtl_repo = st.text_input("MTL_REPO", value=d["MTL_REPO"])
+        st.caption("Each repository is an https address ending in .git. Each commit is the exact version to build "
+                   "(7 to 40 hexadecimal characters).")
+        mtl_repo = st.text_input("MTL_REPO", value=d["MTL_REPO"],
+                                 help="The MTL library: builds the hash tree and the ladders.")
         mtl_commit = st.text_input("MTL_COMMIT", value=d["MTL_COMMIT"])
-        ldns_repo = st.text_input("LDNS_REPO", value=d["LDNS_REPO"])
+        ldns_repo = st.text_input("LDNS_REPO", value=d["LDNS_REPO"],
+                                  help="ldns with MTL mode: makes the keys and signs the zones.")
         ldns_commit = st.text_input("LDNS_COMMIT", value=d["LDNS_COMMIT"])
-        nsd_repo = st.text_input("NSD_REPO", value=d["NSD_REPO"])
+        nsd_repo = st.text_input("NSD_REPO", value=d["NSD_REPO"],
+                                 help="NSD with MTL mode: the authoritative server that answers with the signed zones.")
         nsd_commit = st.text_input("NSD_COMMIT", value=d["NSD_COMMIT"])
-        unbound_repo = st.text_input("UNBOUND_REPO", value=d["UNBOUND_REPO"])
+        unbound_repo = st.text_input("UNBOUND_REPO", value=d["UNBOUND_REPO"],
+                                     help="Unbound with MTL mode: the resolver that looks names up and checks the signatures.")
         unbound_commit = st.text_input("UNBOUND_COMMIT", value=d["UNBOUND_COMMIT"])
         sigtag = st.checkbox(
             "The resolver tells servers which ladders it has",
@@ -263,7 +281,7 @@ def adopt_page(h, stt: dict) -> None:  # noqa: ARG001
         _build_panel()
         return
 
-    lanes_tab, pins_tab = st.tabs(["Playable lanes", "Custom Verisign pins"])
+    lanes_tab, pins_tab = st.tabs(["Playable lanes", "Custom build"])
     with lanes_tab:
         _lanes_tab(h)
     with pins_tab:

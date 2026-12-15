@@ -146,12 +146,33 @@ def render(mode: str, lab: lab_guide.State | None = None) -> None:
                            .replace("__V__", hashlib.sha1(html.encode()).hexdigest()[:10]), height=1)
         # While something is being measured the robot sleeps, and looks every few seconds whether it may wake up.
         busy = bool(bot.busy())
+        _speak_up(mode, lab, busy)
         st.fragment(_chat, run_every=10 if busy else None)(mode, lab)
         st.fragment(_ai_light, run_every=None if busy else 15)()
 
 
 def _current_model() -> str:
     return _model(bot.base_url(), os.environ.get("CIPHEROPS_BOT_MODEL", "")) or ""
+
+
+def _speak_up(mode: str, lab: lab_guide.State | None, busy: bool) -> None:
+    """What Chitti says without being asked, while its panel is closed: an offer to look at a failure, or a note on the lab.
+
+    Drawn with the whole page, not in the chat fragment. A click on a fragment's button only redraws the fragment, and a click
+    elsewhere on the page during that short redraw was lost: the page kept its old content, as if it hung."""
+    ss = st.session_state
+    ss.co_bot_spoke = False
+    if busy or not ss.get("co_bot_speaks", True) or ss.get("co_bot_open"):  # muted in the sidebar: speak only when asked
+        return
+    wrong, wrong_key = _trouble()
+    if wrong:
+        _offer_to_look(wrong, wrong_key)
+        ss.co_bot_spoke = True
+        return
+    note = _lab_note(mode, lab)
+    if note and note.kind != "signing" and _is_news(note):  # the page itself shows the signing as it happens
+        _say_note(note)
+        ss.co_bot_spoke = True
 
 
 def _ai_light() -> None:
@@ -282,23 +303,25 @@ def _lab_note(mode: str, lab: lab_guide.State | None) -> lab_guide.Note | None:
     return lab_guide.note(lab, focus)
 
 
+def _said(key: str) -> str:
+    """The note without the panel it was shown on: the same message in Prepare and in Query is one message."""
+    kind, _focus, rest = key.split("|", 2)
+    return f"{kind}|{rest}"
+
+
 def _is_news(note: lab_guide.Note) -> bool:
-    """False once the visitor has pressed 'Got it', until something in the lab changes."""
-    told = st.session_state.setdefault("co_bot_told", {})
-    focus = note.key.split("|")[1]
-    if told.get(focus, ("", False))[0] != note.key:
-        told[focus] = (note.key, False)
-    return not told[focus][1]
+    """False once the visitor has pressed 'Got it' on this message, until something in the lab changes."""
+    return _said(note.key) not in st.session_state.get("co_bot_told", set())
 
 
 def _got_it(key: str) -> None:
-    st.session_state.setdefault("co_bot_told", {})[key.split("|")[1]] = (key, True)
+    told = st.session_state.setdefault("co_bot_told", set())
+    told.add(_said(key))
 
 
 def _to_query(key: str) -> None:
     _got_it(key)
     st.session_state["live_lab_focus"] = "query"
-    st.session_state.co_bot_redraw = True
 
 
 def _say_note(note: lab_guide.Note) -> None:
@@ -317,23 +340,18 @@ def _say_note(note: lab_guide.Note) -> None:
 def _chat(mode: str, lab: lab_guide.State | None = None) -> None:
     ss = st.session_state
     model = _current_model()
-    if ss.pop("co_bot_redraw", False):
-        st.rerun()  # the click opened another panel of the page, and only the chat was being redrawn
+    if ss.get("co_bot_open") and ss.get("co_bot_spoke"):
+        st.rerun()  # the panel was opened while a note drawn with the whole page is still there: redraw the page without it
     busy = bot.busy()
     state = st.empty()
     _state(state, "sleeping" if busy else "idle")
     st.button("Open or close the helper robot", key="co_bot_toggle", on_click=_set_open,
               args=(not ss.get("co_bot_open"),))
+    if not ss.get("co_bot_open"):
+        return  # what it says unasked is drawn with the page (_speak_up)
     quiet = busy or not ss.get("co_bot_speaks", True)  # muted in the sidebar: speak only when asked
     note = None if quiet else _lab_note(mode, lab)
     wrong, wrong_key = ("", "") if quiet else _trouble()
-    if not ss.get("co_bot_open"):
-        if wrong:
-            _offer_to_look(wrong, wrong_key)
-            return
-        if note and note.kind != "signing" and _is_news(note):  # the page itself shows the signing as it happens
-            _say_note(note)
-        return
     if model and not busy and not minimal.enabled():
         _warm_up(model)
     log: list[dict] = ss.setdefault("co_bot_log", [])

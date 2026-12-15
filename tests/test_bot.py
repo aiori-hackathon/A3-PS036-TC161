@@ -474,3 +474,20 @@ def test_the_note_shows_by_itself_until_it_is_read_and_again_when_something_chan
     at.button(key="co_bot_to_query").click().run()
     assert at.session_state["live_lab_focus"] == "query" and "co_bot_to_query" not in _keys(at)
     assert not ollama.asked, "the state of the lab never goes through the model"
+
+
+def test_got_it_also_hides_the_same_message_in_the_other_panel(ollama, monkeypatch):
+    monkeypatch.setattr(bot, "busy", lambda: "")
+    at = _app("simulated", _lab(up=False)).run()
+    at.button(key="co_bot_got_it").click().run()
+    at.session_state["live_lab_focus"] = "query"
+    at.run()
+    assert not at.exception and "co_bot_got_it" not in _keys(at), "the same note again after switching to Query"
+
+
+def test_opening_the_panel_takes_the_note_away(ollama, monkeypatch):
+    monkeypatch.setattr(bot, "busy", lambda: "")
+    at = _app("simulated", _lab(up=False)).run()
+    assert "co_bot_got_it" in _keys(at)
+    at.button(key="co_bot_toggle").click().run()
+    assert not at.exception and "co_bot_got_it" not in _keys(at) and "co_bot_close" in _keys(at)
